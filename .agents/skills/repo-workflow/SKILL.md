@@ -218,8 +218,8 @@ rm -f .input/tmp/pr-body.md
 
 ## 7. GitHub 書き込み表（ロール別手段マトリクス）
 
-- **仕組みで止まっているもの**: `main` のルールセット（`protect-main`）が PR 必須・承認 1 件（`required_approving_review_count: 1`）・必須ステータスチェック `verify`・直列履歴（`required_linear_history`）・削除と force push 禁止を強制し、リポジトリ設定（`delete_branch_on_merge`）でマージ後ブランチを自動削除する。また、Bot は `Contents: Read-only` のためマージ不可であり、`review-sync.sh` は公式の `--approve` / `--request-changes` を呼ばない（詳細は [GitHub App 運用規約](../../../docs/reviews/GITHUB_APP_AND_REVIEW_POLICY.md) および [GitHub 書き込みの責務分離 設計書](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md) 参照）。
-- **仕組みでは止まっていないもの**: 個人 `gh` の読み取り専用化は**見送り中（採用していない将来の強化策）**であり、`dismiss_stale_reviews_on_push` も人間が設定するまでは `false` である。したがって、エージェントが個人 `gh` 認証で `gh pr review --approve` / `--request-changes` / `gh pr merge`（`bypass_actors` による `--admin` を含む） / `gh issue ...` 等を実行できてしまうリスクが残るため、下記の権限境界および [設計書 §5.1](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5-1) の実行条件を文書で守る。
+- **仕組みで止まっているもの**: `main` のルールセット（`protect-main`）が PR 必須・承認 1 件（`required_approving_review_count: 1`）・承認後 push での承認失効（`dismiss_stale_reviews_on_push: true`。`main` 追従時の順序は [設計書 §7](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-7) 参照）・必須ステータスチェック `verify`・直列履歴（`required_linear_history`）・削除と force push 禁止を強制し、リポジトリ設定（`delete_branch_on_merge`）でマージ後ブランチを自動削除する。また、Bot は `Contents: Read-only` のためマージ不可であり、`review-sync.sh` は公式の `--approve` / `--request-changes` を呼ばない（詳細は [GitHub App 運用規約](../../../docs/reviews/GITHUB_APP_AND_REVIEW_POLICY.md) および [GitHub 書き込みの責務分離 設計書](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md) 参照）。
+- **仕組みでは止まっていないもの**: 個人 `gh` の読み取り専用化は**見送り中（採用していない将来の強化策）**であるため、エージェントが個人 `gh` 認証で `gh pr review --approve` / `--request-changes` / `gh pr merge`（`bypass_actors` による `--admin` を含む） / `gh issue ...` 等を実行できてしまうリスクが残る。そのため、下記の権限境界および [設計書 §5.1](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5-1) の実行条件を文書で守る。
 
 各ロールが GitHub に書き込みを行う際は、以下の手段に従う：
 

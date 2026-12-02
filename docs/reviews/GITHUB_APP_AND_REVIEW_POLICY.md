@@ -69,8 +69,8 @@ GitHub App 自動認証基盤（Phase 1）および安全な連携ラッパー�
 2. **PR マージおよび PR 管理操作の最終決定**:
    - CI チェック（`checks`）の通過、および公式 Approve の完了を確認し、人間の開発者が PR をマージする。PR のクローズ、PR 本文の編集、およびリポジトリへのラベル定義の追加・削除も人間のみが行う。
 3. **GitHub ルールセットによるプラットフォーム側の安全担保と残るリスク**:
-   - `main` ブランチのルールセット（`protect-main`）により、**PR 必須、人間の承認 1 件必須（`required_approving_review_count: 1`）、必須ステータスチェック `verify`、直列履歴必須（`required_linear_history`）**、およびリポジトリ設定の**マージ時ブランチ自動削除（`delete_branch_on_merge: true`）**を有効化し、通常のマージ操作や履歴汚染を GitHub 公式機能で防止する。
-   - ※ 個人 `gh` の読み取り専用化（[設計書 §6](GITHUB_WRITE_ROLES_DESIGN.md#sec-6)）は**採用していない強化策（見送り中の将来の候補）**であり、`dismiss_stale_reviews_on_push` も人間が設定するまでは `false` である。また、`bypass_actors` として `internal-dev` Team 等が残されている場合は個人認証の `--admin` 等で技術的にバイパスし得る。したがって、エージェントが個人 `gh` で承認・マージ・条件外の Issue 操作を実行できてしまうリスクは、引き続き文書の禁止で守る（詳細は [設計書 §3](GITHUB_WRITE_ROLES_DESIGN.md#sec-3) 参照）。
+   - `main` ブランチのルールセット（`protect-main`）により、**PR 必須、人間の承認 1 件必須（`required_approving_review_count: 1`）、承認後 push での承認失効（`dismiss_stale_reviews_on_push: true`。追従時の注意は [設計書 §7](GITHUB_WRITE_ROLES_DESIGN.md#sec-7) 参照）、必須ステータスチェック `verify`、直列履歴必須（`required_linear_history`）**、およびリポジトリ設定の**マージ時ブランチ自動削除（`delete_branch_on_merge: true`）**を有効化し、通常のマージ操作や履歴汚染を GitHub 公式機能で防止する。
+   - ※ 個人 `gh` の読み取り専用化（[設計書 §6](GITHUB_WRITE_ROLES_DESIGN.md#sec-6)）は**採用していない強化策（見送り中の将来の候補）**であり、また `bypass_actors` として `internal-dev` Team 等が残されている場合は個人認証の `--admin` 等で技術的にバイパスし得る。したがって、エージェントが個人 `gh` で承認・マージ・条件外の Issue 操作を実行できてしまうリスクは、引き続き文書の禁止で守る（詳細は [設計書 §3](GITHUB_WRITE_ROLES_DESIGN.md#sec-3) 参照）。
    - 各ロール（`メイン`、`設計担当`、`実装担当`、`レビュワー`）が GitHub に書き込む際の対象と手段のマトリクス（正本）は **[repo-workflow §7 GitHub 書き込み表](../../.agents/skills/repo-workflow/SKILL.md#github-write-matrix)** を参照する。
 
 ### 2.3 ブランチ保護設定とコミット push 主体に関する留意事項
