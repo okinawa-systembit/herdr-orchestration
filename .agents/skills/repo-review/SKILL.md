@@ -35,8 +35,7 @@ description: >-
 | **通常 PR レビュー**   | **GitHub PR**           | PR 会話タイムライン / Files Changed          | `bash scripts/review-sync.sh comment reviewer --pr <N>`（Bot） |
 
 - **Herdr 内部レビュー**: エージェント間で完結するローカルループ。既定では GitHub への外部書き込みを行わない。PR の最終判定（マージ可否）のみを GitHub PR コメント（1 ラウンド 1 件、RV 経緯要約を含む）に記録する。
-- **権限境界の原則**: **GitHub Issue のクローズ（`gh issue close`）、再オープン、ラベル変更は人間のみが実施し、エージェントによる実行は厳禁**とする（正本: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）。
-- **安全制約**: GitHub App (Bot) 認証下であっても、AI エージェントによる GitHub 公式の承認（`gh pr review --approve`）、変更要求（`--request-changes`）、およびマージ（`gh pr merge`）の実行は禁止する。
+- **権限境界と安全制約**: GitHub の操作権限（Approve・マージ・Issue クローズ・ラベル変更は人間のみ）は正本 [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) に従う。
 
 ---
 

@@ -32,9 +32,7 @@ description: >-
 > **判定改変の禁止**:  
 > `review-finding` は、レビュー担当が下した重大度（P0〜P3）や Blocking 判定を**エージェントの独断で変更してはならない**。論理矛盾や根拠不足（例: P2 Blocking なのに理由が未記載、P3 なのに Blocking 指定等）がある場合は起票を保留し、**レビュー担当エージェントへ差し戻す**こと。
 
-> [!CAUTION]
-> **エージェントによる Issue クローズ・ラベル変更の禁止（[repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) 準拠）**:  
-> Finding Issue を含む GitHub Issue のクローズ（`gh issue close`）、再オープン（`gh issue reopen`）、およびラベル変更（`gh issue edit`）は**人間のみが実施する**。エージェントは PR マージ後の再検証（Phase 1）と検証結果コメントの投稿（人間へのクローズ・再オープン推奨報告）までを担当する。
+- **Issue クローズ・ラベル変更権限**: 正本 [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) に従う。
 
 ---
 
@@ -154,8 +152,7 @@ Finding Issue のライフサイクルにおいて、**「レビューGO」「PR
 
 #### Phase 2: 人間による状態更新（ラベル変更・クローズ / 再オープン）
 
-- Phase 1 の再検証合格報告を受けた後、**人間**が `status:ready-to-fix` の削除、`status:verified` の付与、および Issue のクローズ（または再検証失敗時の Re-open）を実施する。
-- **エージェントの禁止事項**: エージェント（レビュワー・依頼元とも）が `gh issue close`、`gh issue reopen`、`gh issue edit`（ラベル変更）を実行することは厳禁とする。
+- Phase 1 の再検証合格報告を受けた後、**人間**が `status:ready-to-fix` の削除、`status:verified` の付与、および Issue のクローズ（または再検証失敗時の Re-open）を実施する（エージェントの権限境界は [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) 参照）。
 
 ---
 

@@ -28,7 +28,6 @@ description: >-
 herdr-orchestrator --help
 ```
 
-- **ファイル作成・編集の原則**: ファイルの作成・更新は各エージェント環境の標準的なファイル操作機能を利用し、ヒアドキュメント等に依存しない（正本: [基本方針: 原則 1](../../../docs/core-principles.md#principle-1)）。
 - **同一 worktree 直列運用（案 B）**:
   - 本リポジトリでは、`result-submit --result-ref`（Requester worktree 基準での成果物存在検査）および `scripts/repo-review-helper`（単一 worktree 固定状態）との整合性を保つため、全ロールが同一の Git worktree を共有する。
   - **ブランチを切り替える作業は同時に 1 つだけ**とし、`メイン` が直列にスケジュール管理する。
@@ -64,8 +63,8 @@ git switch -c <新しいブランチ名>
   - 実装タスク: `issue-<N>-<topic>-impl`
   - 文書・単発タスク: `issue-<N>-<topic>`
 
-5. **ブランチ作業中のローカルコミット一意化（C-15）**:
-   - レビュー記録の `target_commit` SHA を一意に追跡可能とするため、ローカルレビューを依頼する前に必ずコミット（作業中であれば WIP コミット可）を作成する。未コミット差分でのレビュー依頼は例外的な場面に限定する。
+- **ブランチ作業中のローカルコミット一意化（C-15）**:
+  - レビュー記録の `target_commit` SHA を一意に追跡可能とするため、ローカルレビューを依頼する前に必ずコミット（作業中であれば WIP コミット可）を作成する。未コミット差分でのレビュー依頼は例外的な場面に限定する。
 
 <a id="pr-create"></a>
 
@@ -148,26 +147,16 @@ rm -f .input/tmp/pr-body.md
      npm run format:md && npm run check:md
      ```
 3. **PR 作成前のローカル設計レビュー依頼（必須）**:
-   - [repo-review](../repo-review/SKILL.md) の Requester 手順に従い、PR を作成する前にローカルレビュー（RV）を依頼して **GO（Blocking 0 件）** を獲得する（`request-create` の標準出力に表示された `.input/inbox/review-request.<token>.md` のパスを指定する。※ レビュースキルや関連レビュー文書自体を見直し・改修する場合は、`repo-review` ではなく [review-skill-audit](../review-skill-audit/SKILL.md) モード B を使用する）：
-     ```bash
-     scripts/repo-review-helper request-create --tier STANDARD --summary "Issue #<N> の設計書レビューを依頼します。"
-
-     herdr-orchestrator handoff \
-       --mode sync \
-       --to レビュワー \
-       --task-type review \
-       --instruction "Read .input/inbox/review-request.<token>.md and review per repo-review SKILL. Save record via repo-review-helper record-save. DO NOT close or modify any GitHub issue."
-     ```
+   - [repo-review の依頼側手順](../repo-review/references/requester.md#requester-procedure)に従い（`--tier STANDARD`、レビュースキルや関連レビュー文書自体の改修時は [review-skill-audit](../review-skill-audit/SKILL.md) モード B を使用）、PR 作成前にローカルレビュー（RV）で **GO（Blocking 0 件）** を獲得する。
    - 要件・スコープを変えない指摘（`accept`）は修正コミットを作成して再レビューを回し、スコープ変更やトレードオフ判断を伴う指摘が出た場合は一旦 `result-submit` でメインへ判断を仰ぐ。
 4. **設計 PR の作成（Bot）**:
    - レビュー GO 後、ステータス（`設計承認` 等）の更新があれば反映して `npm run format:md && npm run check:md` を通し、共通手順（[2.3](#pr-create)）に従って `git push` と `bash scripts/review-sync.sh pr-create` を実行し、`gh pr checks` を確認する。
 5. **実装依頼書の下書き作成（後続の実装 Issue がある場合）**:
-   - `.input/inbox/implementation-request-issue-<実装Issue番号>.md` を作成する（機微情報を含まない一時ファイルのため過剰なパーミッション強制は行わない）。仕様や汎用手順は書き写さず、以下の項目をリンク中心で記載する：
-     - **冒頭注記**: 「本依頼書は補助資料であり、仕様・範囲の正本は GitHub Issue および設計書である（食い違いがある場合は Issue・設計書を優先する）」。
-     - **対象 Issue / 設計正本**: `Closes #<実装Issue>` / `Refs #<親Issue>`、前提設計 PR `#<設計PR>`（ブランチ名・承認済み SHA）、および対象設計書の節アンカー（`#sec-X-Y`）へのリンク。
-     - **作業の始め方と範囲**: 「設計 PR `#<設計PR>` が `main` にマージされた後、`main` から `issue-<N>-<topic>-impl` を新規作成すること」、およびやること・やらないこと（範囲外 Issue 番号）。
-     - **完了条件と差分外波及チェック（D-1〜D-3）の具体指示**: 合格すべきテスト ID（`CW-xx` 等）・コマンド（`npm run test:orchestrator`, `npm run verify:orchestrator`）、および設計書側の更新箇所（例: 「D-1: 設計書ヘッダーを `実装完了（PR #NN にてマージ済み）` に更新」「§X.Y の『未実装』注記を削除」「D-2: `public-cli.md` と `--help` の一致確認」）。
-     - **手順と許可範囲（必須）**: 「手順は `repo-workflow` の[Worker（実装担当）](#worker-implementer)に従うこと。ローカルレビュー GO 後の **`git commit`、`git push`、および `bash scripts/review-sync.sh pr-create`（Bot）による PR 作成までを許可**する。**PR のマージおよび Issue のクローズは厳禁**（人間が実施）」。
+   - `.input/inbox/implementation-request-issue-<実装Issue番号>.md` を作成する。仕様・範囲の正本は GitHub Issue および設計書であり、本文を言い換えず以下の 4 項目に絞って記載する（設計依頼書も同様）：
+     - **Issue / 設計のリンク**: `Closes #<実装Issue>` / `Refs #<親Issue>`、前提設計 PR、および対象設計書の節アンカー（`#sec-X-Y`）。
+     - **始め方**: 前提設計 PR の `main` マージ後に `main` から作業ブランチを新規作成する旨（ブランチ名例）。
+     - **許可範囲（1 行）**: 「手順は [repo-workflow §5](#worker-implementer) に従う。GO 後の `git commit` / `git push` / `review-sync.sh pr-create`（Bot）まで許可し、PR のマージと Issue のクローズは厳禁」。
+     - **Issue に書いていない注意点・やらないこと**: 他 Issue との境界、合格すべきテスト ID、該当する D-1〜D-3 の具体更新箇所など（非該当の D-x の空欄は書かない）。
 6. **作業ツリーの clean 化・`main` 復帰と完了報告**:
    - `git switch main` を実行し、`git status` が clean であることを確認した上で、共通手順（2.4）に従い `result-submit`（`--result-ref` に実装依頼書下書きパス、`--summary` に設計 PR 番号と RV 番号）を実行する。
 
@@ -188,7 +177,7 @@ rm -f .input/tmp/pr-body.md
    - 依頼書で指定された **差分外波及チェック（D-1〜D-3）** の更新（設計書ヘッダーの `実装完了（PR #NN にてマージ済み）` 更新、節冒頭の「未実装」注記の解除、`public-cli.md` / `--help` 整合など）を行う。
    - `npm run test:orchestrator`（必要に応じ `npm run verify:orchestrator`）、および Markdown を変更した場合は `npm run format:md && npm run check:md` を実行し、すべてパスした状態で**ローカルコミット（未 push）**を作成する。
 4. **PR 作成前のローカル実装レビュー依頼（必須）**:
-   - [repo-review](../repo-review/SKILL.md) の Requester 手順（レビュースキルや関連レビュー文書自体の改修時は [review-skill-audit](../review-skill-audit/SKILL.md) モード B）に従い、`scripts/repo-review-helper request-create` で依頼書を作成してレビュワーへ `sync handoff` し、**GO（Blocking 0 件）** を獲得する。
+   - [repo-review の依頼側手順](../repo-review/references/requester.md#requester-procedure)に従い（レビュースキルや関連レビュー文書自体の改修時は [review-skill-audit](../review-skill-audit/SKILL.md) モード B を使用）、ローカルレビュー（RV）で **GO（Blocking 0 件）** を獲得する。
    - **P3 軽量経路（LGTM with nits）**: 指摘が P3（軽微な改善提案）のみの場合は判定が GO となり、**P3 の修正対応は自己確認（および PR 最終判定コメント等の要約）で完結させ、再レビュー往復を不要**とする（Blocking または P2 指摘の修正時は修正コミットを作成して再レビューを受ける）。
 5. **実装 PR の作成（Bot）**:
    - レビュー GO 後（依頼書で push・PR 作成が許可されている場合）、共通手順（[2.3](#pr-create)）に従って `git push -u origin <作業ブランチ>` と **`bash scripts/review-sync.sh pr-create`**（**個人の `gh pr create` 直接実行は厳禁**）を実行する。
@@ -229,7 +218,8 @@ rm -f .input/tmp/pr-body.md
 
 ## 7. GitHub 書き込み表（ロール別手段マトリクス）
 
-本リポジトリでは、GitHub 公式のルールセット設定（**PR 必須、人間の承認 1 件必須 `required_approving_review_count: 1`、直列履歴必須 `required_linear_history`、マージ時ブランチ自動削除 `delete_branch_on_merge`**）により、`main` ブランチの安全性と直列性をプラットフォーム側で担保している（詳細は [GitHub App 運用規約](../../../docs/reviews/GITHUB_APP_AND_REVIEW_POLICY.md) 参照。※ `required_linear_history` は現在 `main` ブランチのみで運用しているため有効化されているが、将来 `develop` ブランチ等を導入してマージコミット運用を行う場合は本設定の適用・解除を再検討すること）。
+- **仕組みで止まっているもの**: `main` のルールセット（`protect-main`）が PR 必須・承認 1 件（`required_approving_review_count: 1`）・必須ステータスチェック `verify`・直列履歴（`required_linear_history`）・削除と force push 禁止を強制し、リポジトリ設定（`delete_branch_on_merge`）でマージ後ブランチを自動削除する（詳細は [GitHub App 運用規約](../../../docs/reviews/GITHUB_APP_AND_REVIEW_POLICY.md) 参照）。
+- **仕組みでは止まっていないもの**: エージェントが個人の `gh` 認証で動作する環境では、`gh pr review --approve` / `gh pr merge`（`bypass_actors` による `--admin` を含む） / `gh issue close` 等が技術的に通り得るため、下記の権限境界を遵守する。
 
 各ロールが GitHub に書き込みを行う際は、以下の手段に従う：
 

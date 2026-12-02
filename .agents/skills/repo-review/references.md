@@ -14,7 +14,7 @@
 - `herdr agent list`（および `herdr-orchestrator role show`）で pane と role の紐づけを確認。Registry の `worker.agent_name`（Role Binding 利用時は `pane_id` が格納済み）と reviewer 自身の `HERDR_PANE_ID`（`pane_id`）または live `agent.name` が一致すること（[設計 §11.4](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-4)）。
 - **GitHub 操作権限とコメント投稿条件（正本: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）**:
   - **コメント投稿条件**: 内部レビューはローカル完結を基本とし、依頼元から明示的に指示された場合（request や instruction での指定）に限り、対象 Finding Issue へレビュー結果をコメント投稿（`gh issue comment`）する。投稿前に Issue 番号・リポジトリ・対象 SHA を確認し、レビューGO を「解決完了」と表現しない。API エラー時はレビュー自体を失敗とせず警告として扱う。
-  - **クローズ・変更権限**: Finding Issue を含む GitHub Issue のクローズ（`gh issue close`）、再オープン（`gh issue reopen`）、およびラベル変更（`gh issue edit`）は **人間のみが実施する**（エージェントによる実行は厳禁。依頼元エージェントは PR マージ後の再検証と解決確認コメントの記録・人間へのクローズ推奨報告までを担当する）。
+  - **クローズ・変更権限**: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) に従う。
 
 ---
 
@@ -57,24 +57,9 @@
 - <a id="refutation-checks"></a> → **[references/criteria.md#refutation-checks](references/criteria.md#refutation-checks)**
 - <a id="review-response-body"></a> → **[references/template.md#review-response-body](references/template.md#review-response-body)**
 - <a id="review-status-mapping"></a> → **[references/template.md#review-status-mapping](references/template.md#review-status-mapping)**
-- <a id="review-scope"></a> → **[references/checklists.md#review-scope](references/checklists.md#review-scope)**
-- <a id="review-tiers"></a> → **[references/checklists.md#review-tiers](references/checklists.md#review-tiers)**
-- <a id="wide-review"></a> → **[references/checklists.md#wide-review](references/checklists.md#wide-review)**
-- <a id="reviewee-response-workflow"></a> → **[references/reviewee.md#reviewee-response-workflow](references/reviewee.md#reviewee-response-workflow)**
-- <a id="human-report"></a> → **[references/template.md#human-report](references/template.md#human-report)**
 
 ---
 
-## 4. Herdr prompt（補助・1 行のみ）
+## 4. Orchestrator が使えないときの迂回手順
 
-sync handoff が prompt 配送するのが正。足りない場合のみ:
-
-```bash
-herdr agent prompt "${HERDR_WORKSPACE_ID}:p2" '.input/inbox/<request-file> を読め'
-```
-
-```bash
-herdr agent prompt "${HERDR_WORKSPACE_ID}:p1" 'docs/reviews/internal/<instance-id>/RVNNN.md を読め'
-```
-
-長文を prompt に載せない。
+sync handoff が正。Orchestrator のコマンド自体が使えない場合は、人間の了承を得た上で [handoff.md（迂回・縮退手順）](../../../skills/herdr-orchestrator/references/handoff.md#orchestrator-が使えないときの迂回縮退手順) に従う。
