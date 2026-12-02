@@ -1,6 +1,6 @@
 # GitHub 書き込みの責務分離 設計書（Bot・人間・個人 `gh`）
 
-- **ステータス**: 実装中
+- **ステータス**: 実装完了（PR #208 にてマージ済み）
 - **対象 Issue**: [Issue #205](https://github.com/okinawa-systembit/herdr-orchestration/issues/205)（背景: [Issue #203](https://github.com/okinawa-systembit/herdr-orchestration/issues/203) の棚卸し）
 - **対象**: このリポジトリの開発運用（`scripts/review-sync.sh`、GitHub の設定、開発用スキル）。配布物（`skills/herdr-orchestrator/`）は対象外。
 - **関連文書**:
