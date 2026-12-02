@@ -91,7 +91,7 @@
 
 ## 3. 起票前品質チェックリスト
 
-`review-finding` エージェントは、`gh issue create` を呼ぶ前にこのチェックリストを内部検証する。
+`review-finding` エージェントは、`bash scripts/review-sync.sh issue-create`（Bot）を呼ぶ前にこのチェックリストを内部検証する。
 
 - [ ] 検出元 PR / Issue 番号が記載され、GitHub 上で実在しているか？（Closed の自動再オープンは行わない）
 - [ ] 検出コミット SHA が記載されているか？
@@ -121,11 +121,11 @@
 
 ---
 
-## 5. Finding 解決完了チェックリスト（エージェント再検証と人間クローズの分離）
+## 5. Finding 解決完了チェックリスト（再検証と状態更新の分離）
 
 > [!IMPORTANT]
-> **クローズ・ラベル変更権限（人間のみ）**:  
-> Finding Issue のラベル更新（`status:verified` 付与等）、クローズ（`gh issue close`）、および再オープン（`gh issue reopen`）は **人間のみが実施する**（正本: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）。エージェントによる Issue 状態・ラベルの変更は厳禁とし、エージェントは下記 Phase 1 の再検証と結果記録・人間への報告までを担当する。
+> **クローズ・ラベル変更権限（Bot / 人間）**:  
+> Finding Issue のラベル更新（`status:verified` 付与等）、クローズ、および再オープンは、下記 Phase 1 の再検証完了後に**メイン（Bot: `scripts/review-sync.sh issue-label` / `issue-close` / `issue-reopen`）**が実施する（人間がブラウザで行ってもよい。正本: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)、条件: [設計書 §5](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5)）。
 
 ### Phase 1: エージェントによるマージ後再検証チェックリスト
 
@@ -137,14 +137,14 @@
 - [ ] マージコミット SHA に対して単体テスト・全体自動テスト（`npm run test:orchestrator` 等）が実行され、合格しているか？
 - [ ] Finding Issue 本文に記載された「是正完了条件」の全項目（`- [ ]`）が客観的に達成されているか？
 - [ ] 「維持すべき既存保証」が損なわれていないか（回帰がないか）？
-- [ ] 再検証結果、対象マージコミット SHA、テスト合格実績、および人間向けのクローズ推奨案内がコメントとして記録されているか？
+- [ ] 再検証結果、対象マージコミット SHA、テスト合格実績がコメントとして記録されているか？
 
-### Phase 2: 人間による状態更新（参考）
+### Phase 2: メイン（Bot）または人間による状態更新
 
-Phase 1 の報告確認後、人間が以下を実施する：
+Phase 1 の再検証合格後、メイン（Bot）または人間が以下を実施する：
 
-- `status:ready-to-fix` ラベルの削除と `status:verified` ラベルの付与
-- Issue のクローズ（`Refs #N` 方式の場合。`Closes #N` でマージ時に自動クローズ済みの場合はラベル更新のみ、再検証失敗時は Re-open）
+- `status:ready-to-fix` ラベルの削除と `status:verified` ラベルの付与（`bash scripts/review-sync.sh issue-label <N> --remove-label status:ready-to-fix --add-label status:verified`）
+- Issue のクローズ（`Refs #N` 方式の場合: `bash scripts/review-sync.sh issue-close <N> --comment "<再検証合格 SHA 等>"`。`Closes #N` でマージ時に自動クローズ済みの場合はラベル更新のみ、再検証失敗時は `issue-reopen`）
 
 ---
 
@@ -152,7 +152,7 @@ Phase 1 の報告確認後、人間が以下を実施する：
 
 ## 6. 再検証結果コメント・テンプレート
 
-マージ後の再検証完了時に Finding Issue へ記録（または人間に提示）する標準コメントフォーマット：
+マージ後の再検証完了時に Finding Issue へ記録する標準コメントフォーマット：
 
 ```markdown
 ## 是正再検証結果（解決確認）
@@ -173,20 +173,20 @@ Phase 1 の報告確認後、人間が以下を実施する：
 - `npm run test:orchestrator`: XXX passed (OK)
 - `python3 -m unittest <test_path>`: OK
 
-### 判定とクローズ推奨（人間確認用）
+### 判定と状態更新
 
 全完了条件および回帰テストの通過を確認したため、本 Finding の是正完了を確認しました。
-人間による最終確認の上、`status:ready-to-fix` の削除・`status:verified` の付与および Issue クローズをお願いします。
+`review-finding` Phase 2 に従い、`status:ready-to-fix` の削除・`status:verified` の付与および Issue クローズを実施します。
 ```
 
 ---
 
 ## 7. PR リンク方式別の比較ガイド
 
-| 項目                    | 非クローズ型参照方式（Finding Issue 標準）                          | GitHub 自動クローズ方式（通常 Issue 標準 / Finding 特例）                   |
-| :---------------------- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------- |
-| **対象と位置づけ**      | **Finding Issue の標準運用**（マージ後再検証を経て人間がクローズ）  | **通常の設計・実装 Issue の標準**（Finding は人間の明示指示時のみ）         |
-| **PR 本文の記述**       | `Refs #<FindingIssue番号>`                                          | `Closes #<Issue番号>`                                                       |
-| **PR マージ直後の状態** | Open (`status:ready-to-fix`)                                        | Closed（GitHub によりマージ時に自動クローズ）                               |
-| **マージ後の手順**      | エージェントが再検証・コメント記録 → **人間がラベル更新＆クローズ** | （Finding の場合）エージェントが再検証・コメント記録 → **人間がラベル更新** |
-| **再検証失敗時の対応**  | Open のまま再修正へ                                                 | エージェントが失敗を報告 → **人間が Issue を Re-open**                      |
+| 項目                    | 非クローズ型参照方式（Finding Issue 標準）                                             | GitHub 自動クローズ方式（通常 Issue 標準 / Finding 特例）                                      |
+| :---------------------- | :------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| **対象と位置づけ**      | **Finding Issue の標準運用**（マージ後再検証を経てメイン（Bot）等がクローズ）          | **通常の設計・実装 Issue の標準**（Finding は人間の明示指示時のみ）                            |
+| **PR 本文の記述**       | `Refs #<FindingIssue番号>`                                                             | `Closes #<Issue番号>`                                                                          |
+| **PR マージ直後の状態** | Open (`status:ready-to-fix`)                                                           | Closed（GitHub によりマージ時に自動クローズ）                                                  |
+| **マージ後の手順**      | エージェントが再検証・コメント記録 → **メイン（Bot）または人間がラベル更新＆クローズ** | （Finding の場合）エージェントが再検証・コメント記録 → **メイン（Bot）または人間がラベル更新** |
+| **再検証失敗時の対応**  | Open のまま再修正へ                                                                    | エージェントが失敗を報告 → **メイン（Bot）または人間が Issue を Re-open**                      |

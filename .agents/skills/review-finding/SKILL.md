@@ -17,16 +17,16 @@ description: >-
 
 レビュー担当エージェント（`repo-review` 等）と、Issue 起票・品質検証を担当する本 Skill、および人間の責務を明確に分離する（権限マトリクスの正本は [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）。
 
-| 機能                              | 担当             | 責務と制約                                                                                                                                |
-| :-------------------------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| **不具合探索・反証確認**          | `repo-review`    | コードの批判的精査、8つの反証確認（[references.md §2](../repo-review/references.md#refutation-checks)）。                                 |
-| **重大度・Blocking 判定**         | `repo-review`    | 技術的影響度（P0〜P3）とマージ可否（Blocking/Non-blocking）の決定（[references.md §1](../repo-review/references.md#review-principles)）。 |
-| **Finding 本文の構造化**          | `review-finding` | テンプレートに沿ったメタデータ、詳細、是正完了条件の成型。                                                                                |
-| **起票前品質バリデーション**      | `review-finding` | 必須項目、具体性、重大度・Blocking の整合性検証。                                                                                         |
-| **既存 Issue との重複確認**       | `review-finding` | GitHub 上の既存 Finding との突合・類似度チェック。                                                                                        |
-| **GitHub Issue 起票・相互リンク** | `review-finding` | `gh issue create` による起票、検出元 PR / Issue へのリンク記録。                                                                          |
-| **Finding マージ後再検証・記録**  | `review-finding` | PR マージ確認、マージコミットに対する再検証、解決確認コメント（人間へのクローズ推奨報告）の記録。                                         |
-| **Issue クローズ・ラベル変更**    | **人間のみ**     | `gh issue close` / `reopen` / `edit`（`status:verified` 付与等）は人間が実施（エージェント実行厳禁）。                                    |
+| 機能                              | 担当                                                    | 責務と制約                                                                                                                                                                    |
+| :-------------------------------- | :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **不具合探索・反証確認**          | `repo-review`                                           | コードの批判的精査、8つの反証確認（[references.md §2](../repo-review/references.md#refutation-checks)）。                                                                     |
+| **重大度・Blocking 判定**         | `repo-review`                                           | 技術的影響度（P0〜P3）とマージ可否（Blocking/Non-blocking）の決定（[references.md §1](../repo-review/references.md#review-principles)）。                                     |
+| **Finding 本文の構造化**          | `review-finding`                                        | テンプレートに沿ったメタデータ、詳細、是正完了条件の成型。                                                                                                                    |
+| **起票前品質バリデーション**      | `review-finding`                                        | 必須項目、具体性、重大度・Blocking の整合性検証。                                                                                                                             |
+| **既存 Issue との重複確認**       | `review-finding`                                        | GitHub 上の既存 Finding との突合・類似度チェック。                                                                                                                            |
+| **GitHub Issue 起票・相互リンク** | `review-finding`                                        | `bash scripts/review-sync.sh issue-create`（Bot）による起票、検出元 PR / Issue へのリンク記録。                                                                               |
+| **Finding マージ後再検証・記録**  | `review-finding`                                        | PR マージ確認、マージコミットに対する再検証、解決確認コメントの記録。                                                                                                         |
+| **Issue クローズ・ラベル変更**    | **メイン（Bot）**<br>（※ 人間がブラウザで行ってもよい） | `bash scripts/review-sync.sh issue-label` / `issue-close` / `issue-reopen`（Bot）で実施（条件は [設計書 §5.1](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5-1)）。 |
 
 > [!CAUTION]
 > **判定改変の禁止**:  
@@ -48,7 +48,7 @@ description: >-
 
 ## 3. 起票前品質バリデーション仕様
 
-GitHub への書き込み（`gh issue create`）を実行する前に、以下の 4 段階の検査を実施する。1 つでも違反がある場合、Issue 起票を行わずレビュー担当へ差し戻す。
+GitHub への書き込み（`bash scripts/review-sync.sh issue-create`）を実行する前に、以下の 4 段階の検査を実施する。1 つでも違反がある場合、Issue 起票を行わずレビュー担当へ差し戻す。
 
 ### 段階 1: メタデータ整合性検証
 
@@ -98,13 +98,13 @@ GitHub への書き込み（`gh issue create`）を実行する前に、以下�
 
 ```bash
 # Blocking: Yes の場合（P0, P1, または例外的な P2 Blocking）
-gh issue create \
+bash scripts/review-sync.sh issue-create \
   --title "[Finding] <PR/ScopeID>-<連番>: <指摘概要>" \
   --body-file .input/tmp/finding-<id>.md \
   --label "review-finding,severity:<pX>,blocking:yes,status:ready-to-fix" && rm -f .input/tmp/finding-<id>.md
 
 # Blocking: No の場合（通常の P2, P3）
-gh issue create \
+bash scripts/review-sync.sh issue-create \
   --title "[Finding] <PR/ScopeID>-<連番>: <指摘概要>" \
   --body-file .input/tmp/finding-<id>.md \
   --label "review-finding,severity:<pX>,status:ready-to-fix" && rm -f .input/tmp/finding-<id>.md
@@ -123,21 +123,21 @@ Finding Issue のライフサイクルにおいて、**「レビューGO」「PR
 ### 5.1 PR 本文の Issue リンク方式（通常 Issue と Finding Issue の区別）
 
 - **通常の設計・実装 Issue**: PR 本文に `Closes #<Issue番号>` を記載し、人間の PR マージに伴う自動クローズを標準とする（[repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）。
-- **Finding Issue**: マージ後の再検証（Phase 1）を経てから人間がクローズするため、修正 PR の本文には原則として **`Refs #<FindingIssue番号>`**（非クローズ型参照）を記載する（※ 人間から明示的に `Closes #<FindingIssue番号>` の指定があった場合のみ自動クローズ方式を許容する）。
+- **Finding Issue**: マージ後の再検証（Phase 1）を経てからクローズするため、修正 PR の本文には原則として **`Refs #<FindingIssue番号>`**（非クローズ型参照）を記載する（※ 人間から明示的に `Closes #<FindingIssue番号>` の指定があった場合のみ自動クローズ方式を許容する）。
 
 ### 5.2 状態遷移モデル
 
-| 状態                   | Issue State        | ラベル                                             | 条件・説明                                                                                    |
-| :--------------------- | :----------------- | :------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **修正待ち**           | Open               | `status:ready-to-fix`                              | 指摘が受理され、修正作業中（初期状態）。                                                      |
-| **レビュー合格**       | Open               | `status:ready-to-fix`                              | 修正 PR のレビューで GO を獲得。PR マージ待ち（**Issue は Open を維持**）。                   |
-| **マージ済み・未検証** | Open または Closed | `status:ready-to-fix` 等（`status:verified` なし） | 人間により PR がマージされた直後の状態。                                                      |
-| **解決完了**           | Closed             | `status:verified`                                  | エージェントによるマージ後再検証（Phase 1）が合格し、**人間がラベル更新・クローズした状態**。 |
-| **再検証失敗**         | Open               | `status:ready-to-fix` 等                           | マージ後の再検証で不合格・回帰が検出され、人間により Open 維持または Re-open された状態。     |
+| 状態                   | Issue State        | ラベル                                             | 条件・説明                                                                                                       |
+| :--------------------- | :----------------- | :------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| **修正待ち**           | Open               | `status:ready-to-fix`                              | 指摘が受理され、修正作業中（初期状態）。                                                                         |
+| **レビュー合格**       | Open               | `status:ready-to-fix`                              | 修正 PR のレビューで GO を獲得。PR マージ待ち（**Issue は Open を維持**）。                                      |
+| **マージ済み・未検証** | Open または Closed | `status:ready-to-fix` 等（`status:verified` なし） | 人間により PR がマージされた直後の状態。                                                                         |
+| **解決完了**           | Closed             | `status:verified`                                  | エージェントによるマージ後再検証（Phase 1）が合格し、**メイン（Bot）または人間がラベル更新・クローズした状態**。 |
+| **再検証失敗**         | Open               | `status:ready-to-fix` 等                           | マージ後の再検証で不合格・回帰が検出され、メイン（Bot）または人間により Open 維持・Re-open された状態。          |
 
-### 5.3 解決完了の 2 段階手順（エージェント検証と人間による状態更新の分離）
+### 5.3 解決完了の 2 段階手順（再検証と状態更新の分離）
 
-[repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) に基づき、**Phase 1（エージェントによるマージ後再検証と結果記録）** と **Phase 2（人間によるラベル更新・クローズ）** を分離する。
+[repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) および [設計書 §5](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5) に基づき、**Phase 1（マージ後再検証と結果記録）** と **Phase 2（ラベル更新・クローズ / 再オープン）** を分離する。
 
 #### Phase 1: エージェント（依頼元）によるマージ後再検証とコメント記録
 
@@ -148,11 +148,11 @@ Finding Issue のライフサイクルにおいて、**「レビューGO」「PR
 3. **マージコミットの確認**: マージ先ブランチ（`main` 等）とマージコミット SHA を確認できること。
 4. **再検証の合格**: マージコミットに対して、単体テスト・全体自動テスト・回帰テストが実行され、すべて合格していること。
 5. **是正完了条件の達成**: Finding Issue 本文の「是正完了条件」チェックリスト（`- [ ]`）をすべて満たしていること。
-6. **結果と SHA の記録**: 再検証結果、対象マージコミット SHA、および**人間向けのクローズ推奨（または再検証失敗時は Open 維持 / Re-open 推奨）の案内**がコメントとして記録されていること（テンプレートは [references.md §6](references.md#reverification-comment-template) 参照）。
+6. **結果と SHA の記録**: 再検証結果、対象マージコミット SHA、および判定結果がコメントとして記録されていること（テンプレートは [references.md §6](references.md#reverification-comment-template) 参照）。
 
-#### Phase 2: 人間による状態更新（ラベル変更・クローズ / 再オープン）
+#### Phase 2: メイン（Bot）または人間による状態更新（ラベル変更・クローズ / 再オープン）
 
-- Phase 1 の再検証合格報告を受けた後、**人間**が `status:ready-to-fix` の削除、`status:verified` の付与、および Issue のクローズ（または再検証失敗時の Re-open）を実施する（エージェントの権限境界は [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) 参照）。
+- Phase 1 の再検証合格後、**メイン（Bot）**が `bash scripts/review-sync.sh issue-label <N> --remove-label status:ready-to-fix --add-label status:verified` および `bash scripts/review-sync.sh issue-close <N> --comment "<再検証合格 SHA 等>"` を実施する（再検証失敗時は `issue-reopen` を使用。人間がブラウザで行ってもよい。権限境界と条件は [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) および [設計書 §5](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5) 参照）。
 
 ---
 
