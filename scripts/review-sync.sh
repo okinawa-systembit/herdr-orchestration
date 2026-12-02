@@ -104,6 +104,10 @@ usage() {
   bash scripts/review-sync.sh pull-issue <reviewer|reviewee> <issue-number>
   bash scripts/review-sync.sh comment-issue <reviewer|reviewee> <issue-number> [オプション...]
   bash scripts/review-sync.sh pr-create [gh pr create のオプション...]
+  bash scripts/review-sync.sh issue-create [gh issue create のオプション...]
+  bash scripts/review-sync.sh issue-close <issue-number> --comment <理由> [--reason <completed|not planned|duplicate>] [--duplicate-of <M>]
+  bash scripts/review-sync.sh issue-reopen <issue-number> [--comment <理由>]
+  bash scripts/review-sync.sh issue-label <issue-number> (--add-label <名前> | --remove-label <名前>)...
 
 説明:
   pull          : PR から最新レビューを取り込みドラフトに展開 (PR番号は自動解決または --pr で指定)
@@ -112,6 +116,10 @@ usage() {
   pull-issue    : Issue から指摘・回答を取り込みドラフトに展開
   comment-issue : Issue へドラフト内容をコメントとして送信
   pr-create     : GitHub App (Bot) 認証を利用して PR を作成 (自 PR 制限を回避)
+  issue-create  : GitHub App (Bot) 認証を利用して Issue を起票 (Bot 認証必須)
+  issue-close   : GitHub App (Bot) 認証を利用して Issue をクローズ (Bot 認証・--comment 必須)
+  issue-reopen  : GitHub App (Bot) 認証を利用して Issue を再オープン (Bot 認証必須)
+  issue-label   : GitHub App (Bot) 認証を利用して Issue の既存ラベルを付け外し (Bot 認証必須)
 
 オプション:
   --pr <N>      : 対象 PR 番号を明示指定 (省略時はカレントブランチから自動解決)
@@ -184,6 +192,21 @@ parse_options() {
 case "${SUBCOMMAND}" in
   pr-create)
     # PR 作成: 引数はそのまま gh pr create へ渡す
+    ;;
+  issue-create)
+    # Issue 起票: 引数はそのまま gh issue create へ渡す (Bot 認証必須)
+    ;;
+  issue-close|issue-reopen|issue-label)
+    if [[ $# -lt 1 ]]; then
+      echo "エラー: サブコマンド '${SUBCOMMAND}' には <issue-number> が必要です。" >&2
+      usage
+    fi
+    ISSUE_NUMBER="$1"
+    shift
+    if [[ ! "${ISSUE_NUMBER}" =~ ^[0-9]+$ ]]; then
+      echo "エラー: Issue 番号には半角数字を指定してください (指定値: ${ISSUE_NUMBER})" >&2
+      exit 1
+    fi
     ;;
   pull)
     if [[ $# -lt 1 ]]; then
@@ -330,6 +353,13 @@ load_github_auth() {
     echo "${err_msg}" >&2
   fi
 
+  case "${SUBCOMMAND}" in
+    issue-create|issue-close|issue-reopen|issue-label)
+      echo "エラー: ${SUBCOMMAND} は GitHub App (Bot) 認証が必須です。GitHub App 設定 (.env.github-app または環境変数) を設定してください。" >&2
+      exit 1
+      ;;
+  esac
+
   if [[ -n "${GH_TOKEN:-}" || -n "${GITHUB_TOKEN:-}" ]]; then
     return 0
   fi
@@ -355,6 +385,27 @@ fi
 # 4. サブコマンド実装
 # ---------------------------------------------------------------------------
 
+# 機密情報パターン検査 (ghs_ / gho_ / PAT / PEM秘密鍵ヘッダー)
+SECRET_PATTERN='gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{22,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+
+check_secrets_in_file() {
+  local target_file="${1}"
+  local label="${2:-ファイル}"
+  if grep -E -q "${SECRET_PATTERN}" "${target_file}"; then
+    echo "エラー: ${label}内に機密情報（GitHub トークンまたは秘密鍵）が検出されました。" >&2
+    exit 1
+  fi
+}
+
+check_secrets_in_string() {
+  local content="${1}"
+  local label="${2:-引数}"
+  if printf '%s' "${content}" | grep -E -q "${SECRET_PATTERN}"; then
+    echo "エラー: ${label}内に機密情報（GitHub トークンまたは秘密鍵）が検出されました。" >&2
+    exit 1
+  fi
+}
+
 # 静的検証 (check)
 do_check() {
   local target_file="${1:-${DRAFT_FILE}}"
@@ -363,11 +414,7 @@ do_check() {
     exit 1
   fi
 
-  # 機密情報パターン検査 (ghs_ / gho_ / PAT / PEM秘密鍵ヘッダー)
-  if grep -E -q "gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{22,}|-----BEGIN [A-Z ]*PRIVATE KEY-----" "${target_file}"; then
-    echo "エラー: ドラフトファイル内に機密情報（GitHub トークンまたは秘密鍵）が検出されました。" >&2
-    exit 1
-  fi
+  check_secrets_in_file "${target_file}" "ドラフトファイル"
 
   # メタデータ部の抽出（最初の見出し '## ' より前のヘッダー部分）
   local metadata
@@ -668,12 +715,12 @@ pull_content() {
   trap - RETURN EXIT
 }
 
-create_pull_request() {
-  if [[ "${BOT_AUTH_ACTIVE:-0}" -ne 1 ]]; then
-    echo "警告: GitHub App 設定が存在しません。個人認証で PR を作成すると、自 PR 制限により自分自身での Approve ができなくなります。" >&2
-  fi
+run_create_with_body_format() {
+  local gh_subcmd="$1"
+  local tmp_prefix="$2"
+  shift 2
 
-  # --body / --body-file 引数の Markdown 自動整形を適用 (元ファイルは変更せず一時コピーを使用)
+  # --title / --body / --body-file 引数の機密検査および本文の Markdown 自動整形を適用 (元ファイルは変更せず一時コピーを使用)
   local args=()
   local temp_files=()
   trap 'rm -f "${temp_files[@]}" 2>/dev/null || true' RETURN EXIT
@@ -681,26 +728,59 @@ create_pull_request() {
   local i=1
   while [[ $i -le $# ]]; do
     local arg="${!i}"
-    if [[ "${arg}" == "--body" ]] && [[ $((i + 1)) -le $# ]]; then
+    if [[ ("${arg}" == "--title" || "${arg}" == "-t") && $((i + 1)) -le $# ]]; then
+      i=$((i + 1))
+      local title_val="${!i}"
+      check_secrets_in_string "${title_val}" "タイトル"
+      args+=("${arg}" "${title_val}")
+    elif [[ "${arg}" == --title=* ]]; then
+      local title_val="${arg#--title=}"
+      check_secrets_in_string "${title_val}" "タイトル"
+      args+=("${arg}")
+    elif [[ ("${arg}" == "--body" || "${arg}" == "-b") && $((i + 1)) -le $# ]]; then
       i=$((i + 1))
       local body_val="${!i}"
       local body_tmp
-      body_tmp="$(create_temp_file "pr-body")"
+      body_tmp="$(create_temp_file "${tmp_prefix}-body")"
       temp_files+=("${body_tmp}")
       printf '%s\n' "${body_val}" > "${body_tmp}"
+      check_secrets_in_file "${body_tmp}" "本文"
       format_markdown_file "${body_tmp}"
       args+=("--body-file" "${body_tmp}")
-    elif [[ "${arg}" == "--body-file" ]] && [[ $((i + 1)) -le $# ]]; then
+    elif [[ "${arg}" == --body=* ]]; then
+      local body_val="${arg#--body=}"
+      local body_tmp
+      body_tmp="$(create_temp_file "${tmp_prefix}-body")"
+      temp_files+=("${body_tmp}")
+      printf '%s\n' "${body_val}" > "${body_tmp}"
+      check_secrets_in_file "${body_tmp}" "本文"
+      format_markdown_file "${body_tmp}"
+      args+=("--body-file" "${body_tmp}")
+    elif [[ ("${arg}" == "--body-file" || "${arg}" == "-F") && $((i + 1)) -le $# ]]; then
       i=$((i + 1))
       local body_file_val="${!i}"
       local copy_tmp
-      copy_tmp="$(create_temp_file "pr-body-copy")"
+      copy_tmp="$(create_temp_file "${tmp_prefix}-body-copy")"
       temp_files+=("${copy_tmp}")
       if [[ "${body_file_val}" == "-" ]]; then
         cat > "${copy_tmp}"
       else
         cp "${body_file_val}" "${copy_tmp}"
       fi
+      check_secrets_in_file "${copy_tmp}" "本文"
+      format_markdown_file "${copy_tmp}"
+      args+=("--body-file" "${copy_tmp}")
+    elif [[ "${arg}" == --body-file=* ]]; then
+      local body_file_val="${arg#--body-file=}"
+      local copy_tmp
+      copy_tmp="$(create_temp_file "${tmp_prefix}-body-copy")"
+      temp_files+=("${copy_tmp}")
+      if [[ "${body_file_val}" == "-" ]]; then
+        cat > "${copy_tmp}"
+      else
+        cp "${body_file_val}" "${copy_tmp}"
+      fi
+      check_secrets_in_file "${copy_tmp}" "本文"
       format_markdown_file "${copy_tmp}"
       args+=("--body-file" "${copy_tmp}")
     else
@@ -708,7 +788,171 @@ create_pull_request() {
     fi
     i=$((i + 1))
   done
-  run_gh pr create "${args[@]}"
+  run_gh "${gh_subcmd}" create "${args[@]}"
+}
+
+create_pull_request() {
+  if [[ "${BOT_AUTH_ACTIVE:-0}" -ne 1 ]]; then
+    echo "警告: GitHub App 設定が存在しません。個人認証で PR を作成すると、自 PR 制限により自分自身での Approve ができなくなります。" >&2
+  fi
+  run_create_with_body_format "pr" "pr" "$@"
+}
+
+create_issue() {
+  run_create_with_body_format "issue" "issue" "$@"
+}
+
+close_issue() {
+  local comment_val=""
+  local has_comment=0
+  local reason_val=""
+  local duplicate_of=""
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --comment|-c)
+        if [[ $# -lt 2 ]]; then
+          echo "エラー: --comment には理由の文字列が必要です。" >&2
+          exit 1
+        fi
+        comment_val="$2"
+        has_comment=1
+        shift 2
+        ;;
+      --comment=*)
+        comment_val="${1#--comment=}"
+        has_comment=1
+        shift
+        ;;
+      --reason|-r)
+        if [[ $# -lt 2 ]]; then
+          echo "エラー: --reason には completed / 'not planned' / duplicate のいずれかが必要です。" >&2
+          exit 1
+        fi
+        reason_val="$2"
+        shift 2
+        ;;
+      --reason=*)
+        reason_val="${1#--reason=}"
+        shift
+        ;;
+      --duplicate-of)
+        if [[ $# -lt 2 ]]; then
+          echo "エラー: --duplicate-of には Issue 番号 (半角数字) が必要です。" >&2
+          exit 1
+        fi
+        duplicate_of="$2"
+        shift 2
+        ;;
+      --duplicate-of=*)
+        duplicate_of="${1#--duplicate-of=}"
+        shift
+        ;;
+      *)
+        echo "エラー: issue-close で未知のオプション '$1' です。" >&2
+        usage
+        ;;
+    esac
+  done
+
+  if [[ ${has_comment} -ne 1 || -z "${comment_val}" ]]; then
+    echo "エラー: issue-close には空でない --comment <理由> の指定が必須です。" >&2
+    exit 1
+  fi
+  check_secrets_in_string "${comment_val}" "コメント"
+
+  local close_args=("--comment" "${comment_val}")
+  if [[ -n "${reason_val}" ]]; then
+    case "${reason_val}" in
+      completed|"not planned"|duplicate)
+        close_args+=("--reason" "${reason_val}")
+        ;;
+      *)
+        echo "エラー: --reason は completed / 'not planned' / duplicate のいずれかを指定してください (指定値: ${reason_val})" >&2
+        exit 1
+        ;;
+    esac
+  fi
+
+  if [[ -n "${duplicate_of}" ]]; then
+    if [[ ! "${duplicate_of}" =~ ^[0-9]+$ ]]; then
+      echo "エラー: --duplicate-of には半角数字を指定してください (指定値: ${duplicate_of})" >&2
+      exit 1
+    fi
+    close_args+=("--duplicate-of" "${duplicate_of}")
+  fi
+
+  run_gh issue close "${ISSUE_NUMBER}" "${close_args[@]}"
+}
+
+reopen_issue() {
+  local reopen_args=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --comment|-c)
+        if [[ $# -lt 2 ]]; then
+          echo "エラー: --comment には理由の文字列が必要です。" >&2
+          exit 1
+        fi
+        check_secrets_in_string "$2" "コメント"
+        reopen_args+=("--comment" "$2")
+        shift 2
+        ;;
+      --comment=*)
+        local cval="${1#--comment=}"
+        check_secrets_in_string "${cval}" "コメント"
+        reopen_args+=("--comment" "${cval}")
+        shift
+        ;;
+      *)
+        echo "エラー: issue-reopen で未知のオプション '$1' です。" >&2
+        usage
+        ;;
+    esac
+  done
+
+  if [[ ${#reopen_args[@]} -gt 0 ]]; then
+    run_gh issue reopen "${ISSUE_NUMBER}" "${reopen_args[@]}"
+  else
+    run_gh issue reopen "${ISSUE_NUMBER}"
+  fi
+}
+
+label_issue() {
+  local label_args=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --add-label|--remove-label)
+        if [[ $# -lt 2 || -z "$2" ]]; then
+          echo "エラー: $1 にはラベル名が必要です。" >&2
+          exit 1
+        fi
+        label_args+=("$1" "$2")
+        shift 2
+        ;;
+      --add-label=*|--remove-label=*)
+        local opt="${1%%=*}"
+        local val="${1#*=}"
+        if [[ -z "${val}" ]]; then
+          echo "エラー: ${opt} にはラベル名が必要です。" >&2
+          exit 1
+        fi
+        label_args+=("${opt}" "${val}")
+        shift
+        ;;
+      *)
+        echo "エラー: issue-label で許可されていないオプション '$1' です (--add-label / --remove-label のみ指定可能)。" >&2
+        exit 1
+        ;;
+    esac
+  done
+
+  if [[ ${#label_args[@]} -eq 0 ]]; then
+    echo "エラー: issue-label には --add-label または --remove-label を 1 つ以上指定してください。" >&2
+    exit 1
+  fi
+
+  run_gh issue edit "${ISSUE_NUMBER}" "${label_args[@]}"
 }
 
 # ---------------------------------------------------------------------------
@@ -734,5 +978,17 @@ case "${SUBCOMMAND}" in
     ;;
   pr-create)
     create_pull_request "$@"
+    ;;
+  issue-create)
+    create_issue "$@"
+    ;;
+  issue-close)
+    close_issue "$@"
+    ;;
+  issue-reopen)
+    reopen_issue "$@"
+    ;;
+  issue-label)
+    label_issue "$@"
     ;;
 esac

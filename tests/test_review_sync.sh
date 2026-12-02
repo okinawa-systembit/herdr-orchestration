@@ -76,6 +76,24 @@ elif [[ "$*" == *"issue comment"* ]]; then
     fi
   done
   exit "${MOCK_GH_EXIT:-0}"
+elif [[ "$*" == *"issue create"* ]]; then
+  echo "mock-issue-create: GH_TOKEN=${GH_TOKEN:-none} args=$*" >> "${MOCK_GH_LOG:-/dev/null}"
+  for arg in "$@"; do
+    if [[ -f "$arg" ]]; then
+      cat "$arg" > "${MOCK_LAST_BODY:-/dev/null}"
+    fi
+  done
+  echo "https://github.com/example/repo/issues/456"
+  exit "${MOCK_GH_EXIT:-0}"
+elif [[ "$*" == *"issue close"* ]]; then
+  echo "mock-issue-close: GH_TOKEN=${GH_TOKEN:-none} args=$*" >> "${MOCK_GH_LOG:-/dev/null}"
+  exit "${MOCK_GH_EXIT:-0}"
+elif [[ "$*" == *"issue reopen"* ]]; then
+  echo "mock-issue-reopen: GH_TOKEN=${GH_TOKEN:-none} args=$*" >> "${MOCK_GH_LOG:-/dev/null}"
+  exit "${MOCK_GH_EXIT:-0}"
+elif [[ "$*" == *"issue edit"* ]]; then
+  echo "mock-issue-edit: GH_TOKEN=${GH_TOKEN:-none} args=$*" >> "${MOCK_GH_LOG:-/dev/null}"
+  exit "${MOCK_GH_EXIT:-0}"
 elif [[ "$*" == *"pr view"* ]]; then
   if [[ "${MOCK_PR_VIEW_FAIL:-0}" == "1" ]]; then
     echo "mock-gh: PR view failed (network error)" >&2
@@ -1664,6 +1682,247 @@ if [[ "${COMMENT_MISMATCH_OUT}" == *"エラー: state.json の対象"* ]] && [[ 
   pass "Fail-closed when state.json target_id mismatches --pr argument without --round (RV127 P3-3)"
 else
   fail "Fail-closed on state.json target_id mismatch" "Output: ${COMMENT_MISMATCH_OUT}"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-01: Bot 設定ありで issue-create --title T --body-file F --label L (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw01")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+LAST_BODY="${TEST_ENV}/last_body.txt"
+BODY_SRC="${TEST_ENV}/issue_body.md"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw01_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+cat <<'EOF' > "${BODY_SRC}"
+## 背景
+-   アイテム1
+EOF
+
+OUT=$(env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" MOCK_LAST_BODY="${LAST_BODY}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-create --title "Test Issue" --body-file "${BODY_SRC}" --label "documentation" 2>&1 || true)
+
+if grep -q "mock-issue-create: GH_TOKEN=ghs_mock_bot_token_gw01_0000000000000000 args=issue create --title Test Issue --body-file ${TEST_ENV}/worktree/.input/tmp/issue-body-copy." "${MOCK_LOG}" 2>/dev/null \
+   && grep -q -- "--label documentation" "${MOCK_LOG}" 2>/dev/null \
+   && grep -q "## 背景" "${LAST_BODY}" 2>/dev/null; then
+  pass "GW-01: issue-create forwards args with Bot GH_TOKEN and formatted temp body copy"
+else
+  fail "GW-01: issue-create with Bot token" "Output: ${OUT}, Log: $(cat "${MOCK_LOG}" 2>/dev/null || echo 'no log')"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-02: Bot 設定なしで issue-create / issue-close / issue-reopen / issue-label がエラー停止し gh を呼ばない (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw02")
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+# Bot 設定なし (空出力)
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+GW02_OK=1
+for subcmd_args in "issue-create --title T" "issue-close 12 --comment 理由" "issue-reopen 12" "issue-label 12 --add-label doc"; do
+  MOCK_LOG="${TEST_ENV}/gh_log_${subcmd_args%% *}.txt"
+  rm -f "${MOCK_LOG}"
+  set +e
+  ERR_OUT=$(env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh ${subcmd_args} 2>&1)
+  RC=$?
+  set -e
+  if [[ ${RC} -eq 0 ]] || [[ "${ERR_OUT}" != *"GitHub App (Bot) 認証が必須"* ]] || [[ -s "${MOCK_LOG}" ]]; then
+    GW02_OK=0
+    fail "GW-02: reject ${subcmd_args%% *} without Bot config" "RC=${RC}, Out=${ERR_OUT}, Log=$(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+  fi
+done
+if [[ ${GW02_OK} -eq 1 ]]; then
+  pass "GW-02: all 4 issue subcommands fail closed without Bot config and never call gh"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-03: issue-close の正常系 (--reason 省略、--reason "not planned"、--duplicate-of 7) (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw03")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw03_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment "完了理由" >/dev/null
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment "誤起票" --reason "not planned" >/dev/null
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment "重複" --reason duplicate --duplicate-of 7 >/dev/null
+
+if grep -q "mock-issue-close: GH_TOKEN=ghs_mock_bot_token_gw03_0000000000000000 args=issue close 12 --comment 完了理由" "${MOCK_LOG}" \
+   && grep -q "args=issue close 12 --comment 誤起票 --reason not planned" "${MOCK_LOG}" \
+   && grep -q "args=issue close 12 --comment 重複 --reason duplicate --duplicate-of 7" "${MOCK_LOG}"; then
+  pass "GW-03: issue-close forwards --comment, --reason, and --duplicate-of with Bot token"
+else
+  fail "GW-03: issue-close forwarding" "Log: $(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-04: issue-close で --comment なし / --comment "" は拒否し gh を呼ばない (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw04")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw04_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+set +e
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 >/dev/null 2>&1
+RC1=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment "" >/dev/null 2>&1
+RC2=$?
+set -e
+
+if [[ ${RC1} -ne 0 && ${RC2} -ne 0 && ! -s "${MOCK_LOG}" ]]; then
+  pass "GW-04: issue-close rejects missing or empty --comment without calling gh"
+else
+  fail "GW-04: issue-close --comment required" "RC1=${RC1}, RC2=${RC2}, Log=$(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-05: issue-reopen の正常系 (コメントあり・なし) (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw05")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw05_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-reopen 12 >/dev/null
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-reopen 12 --comment "再オープン理由" >/dev/null
+
+if grep -q "mock-issue-reopen: GH_TOKEN=ghs_mock_bot_token_gw05_0000000000000000 args=issue reopen 12$" "${MOCK_LOG}" \
+   && grep -q "args=issue reopen 12 --comment 再オープン理由" "${MOCK_LOG}"; then
+  pass "GW-05: issue-reopen forwards with and without --comment"
+else
+  fail "GW-05: issue-reopen forwarding" "Log: $(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-06: issue-label の正常系 (--add-label / --remove-label) (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw06")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw06_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-label 12 --add-label a --remove-label b >/dev/null
+
+if grep -q "mock-issue-edit: GH_TOKEN=ghs_mock_bot_token_gw06_0000000000000000 args=issue edit 12 --add-label a --remove-label b" "${MOCK_LOG}"; then
+  pass "GW-06: issue-label invokes gh issue edit with --add-label and --remove-label"
+else
+  fail "GW-06: issue-label forwarding" "Log: $(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-07: issue-label でラベル指定なし / 許可外オプション (--title) を拒否 (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw07")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw07_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+set +e
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-label 12 >/dev/null 2>&1
+RC1=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-label 12 --title X >/dev/null 2>&1
+RC2=$?
+set -e
+
+if [[ ${RC1} -ne 0 && ${RC2} -ne 0 && ! -s "${MOCK_LOG}" ]]; then
+  pass "GW-07: issue-label rejects missing labels and disallowed options (--title) without calling gh"
+else
+  fail "GW-07: issue-label validation" "RC1=${RC1}, RC2=${RC2}, Log=$(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-08: 番号に数字以外を指定した場合は拒否し gh を呼ばない (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw08")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw08_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+set +e
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close abc --comment x >/dev/null 2>&1
+RC1=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment x --duplicate-of x >/dev/null 2>&1
+RC2=$?
+set -e
+
+if [[ ${RC1} -ne 0 && ${RC2} -ne 0 && ! -s "${MOCK_LOG}" ]]; then
+  pass "GW-08: rejects non-numeric issue number and --duplicate-of without calling gh"
+else
+  fail "GW-08: numeric validation" "RC1=${RC1}, RC2=${RC2}, Log=$(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
+fi
+
+# ---------------------------------------------------------------------------
+# GW-09: タイトル・本文・コメントへの秘密混入を遮断し gh を呼ばない (issue-create / issue-close / pr-create) (Issue #207)
+# ---------------------------------------------------------------------------
+TEST_ENV=$(setup_mock_env "gw09")
+MOCK_LOG="${TEST_ENV}/gh_log.txt"
+cd "${TEST_ENV}/worktree"
+
+cat <<'EOF' > "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+#!/usr/bin/env python3
+print("ghs_mock_bot_token_gw09_0000000000000000")
+EOF
+chmod +x "${TEST_ENV}/worktree/scripts/lib/github_app_auth.py"
+
+FAKE_TOKEN="ghs_123456789012345678901234567890123456"
+FAKE_KEY="-----BEGIN RSA PRIVATE KEY-----"
+
+set +e
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-create --title "Leak ${FAKE_TOKEN}" --body "ok" >/dev/null 2>&1
+RC1=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-create --title "ok" --body "${FAKE_KEY}" >/dev/null 2>&1
+RC2=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh issue-close 12 --comment "token=${FAKE_TOKEN}" >/dev/null 2>&1
+RC3=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh pr-create --title "Leak ${FAKE_TOKEN}" --body "ok" >/dev/null 2>&1
+RC4=$?
+env -u GH_TOKEN -u GITHUB_TOKEN MOCK_GH_LOG="${MOCK_LOG}" PATH="${TEST_ENV}/bin:${PATH}" ALLOW_REVIEW_SYNC_DEV=1 bash scripts/review-sync.sh pr-create --title "ok" --body "${FAKE_KEY}" >/dev/null 2>&1
+RC5=$?
+set -e
+
+if [[ ${RC1} -ne 0 && ${RC2} -ne 0 && ${RC3} -ne 0 && ${RC4} -ne 0 && ${RC5} -ne 0 && ! -s "${MOCK_LOG}" ]]; then
+  pass "GW-09: blocks secrets in title/body/comment across issue-create, issue-close, and pr-create without calling gh"
+else
+  fail "GW-09: secret scanning" "RCs=${RC1},${RC2},${RC3},${RC4},${RC5}, Log=$(cat "${MOCK_LOG}" 2>/dev/null || echo empty)"
 fi
 
 echo "=========================================="

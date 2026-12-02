@@ -49,8 +49,9 @@ GitHub App 自動認証基盤（Phase 1）および安全な連携ラッパー�
 
 ### 2.1 AI エージェントの権限と役割
 
-1. **レビュー指摘・回答の投稿**:
-   - AI レビュワーおよび AI レビューイは、PR レビューコメントおよび Issue コメントの投稿（`gh pr review --comment` または `gh issue comment`）を行う。
+1. **レビュー指摘・回答の投稿および Issue 操作（Bot）**:
+   - AI レビュワーおよび AI レビューイは、PR レビューコメントおよび Issue コメントの投稿（`review-sync.sh comment` / `comment-issue`）を行う。
+   - Issue の起票・クローズ・再オープン・既存ラベルの付け外しは、元に戻せる操作として Bot 経由（`review-sync.sh issue-create` / `issue-close` / `issue-reopen` / `issue-label`）で実行できる（実行条件と取り消し手順は [GitHub 書き込みの責務分離 設計書 §5](GITHUB_WRITE_ROLES_DESIGN.md#sec-5) を参照）。
 2. **合意形成の表明（メタデータ）**:
    - AI レビュワーは、未解消の Blocking 指摘がなくマージ可能と判断した場合（判定基準は references.md §4.1 参照）、`--status Approved` オプションを指定して合意を表明する（要修正および NO-GO の場合は `--status "Changes requested"` を指定。スクリプトが送信コメント先頭の外側ヘッダーとして自動付与する。内部判定とメタデータの対応表は [.agents/skills/repo-review/references.md#review-status-mapping](../../.agents/skills/repo-review/references.md#review-status-mapping) 参照）。
 3. **厳格な禁止事項（安全制約の堅持）**:
@@ -59,16 +60,17 @@ GitHub App 自動認証基盤（Phase 1）および安全な連携ラッパー�
    - **GitHub 公式の Changes requested（`gh pr review --request-changes`）の実行禁止**:
      - 未解決指摘がある場合も公式の `--request-changes` は使わず、`--comment` 本文および `- Status: Changes requested` にて表明する。
    - **Pull Request の自動マージ（`gh pr merge`）の実行禁止**:
-     - PR のマージ操作は、いかなる場合も人間による明示的な指示または直接操作によってのみ行われる。
+     - PR のマージ操作は、いかなる場合も人間による直接操作によってのみ行われる。
 
 ### 2.2 人間の開発者の権限と役割
 
 1. **最終確認と GitHub 公式 Approve**:
-   - AI レビュワーが `- Status: Approved`（または Herdr レビュー記録で `GO`）を表明したことを確認し、人間の開発者が自アカウントで PR を確認した上で、GitHub 公式の Approve を実行する。
-2. **PR マージの最終決定**:
-   - CI チェック（`checks`）の通過、および公式 Approve の完了を確認し、人間の開発者が PR をマージ（`gh pr merge`）する。
-3. **GitHub ルールセットによるプラットフォーム側の安全担保**:
-   - `main` ブランチのルールセット（`protect-main`）により、**PR 必須、人間の承認 1 件必須（`required_approving_review_count: 1`）、直列履歴必須（`required_linear_history`）**、およびリポジトリ設定の**マージ時ブランチ自動削除（`delete_branch_on_merge: true`）**を有効化し、通常のマージ操作や履歴汚染を GitHub 公式機能で防止する（※ ルールセットに `bypass_actors` として `internal-dev` Team 等が残されている場合は個人認証の `--admin` 等で技術的にバイパスし得るため、エージェントによる `gh pr merge`・`--admin` の使用禁止を併用し、bypass 設定自体の維持・解除は人間の管理判断とする。また、`required_linear_history` は現在 `main` ブランチのみで運用しているため有効化されているが、将来 `develop` ブランチ等を導入してマージコミット運用を行う場合は本設定の適用・解除を再検討すること）。
+   - AI レビュワーが `- Status: Approved`（または Herdr レビュー記録で `GO`）を表明したことを確認し、人間の開発者が自アカウント（ブラウザ）で PR を確認した上で、GitHub 公式の Approve を実行する。
+2. **PR マージおよび PR 管理操作の最終決定**:
+   - CI チェック（`checks`）の通過、および公式 Approve の完了を確認し、人間の開発者が PR をマージする。PR のクローズ、PR 本文の編集、およびリポジトリへのラベル定義の追加・削除も人間のみが行う。
+3. **GitHub ルールセットによるプラットフォーム側の安全担保と残るリスク**:
+   - `main` ブランチのルールセット（`protect-main`）により、**PR 必須、人間の承認 1 件必須（`required_approving_review_count: 1`）、承認後 push での承認失効（`dismiss_stale_reviews_on_push: true`。追従時の注意は [設計書 §7](GITHUB_WRITE_ROLES_DESIGN.md#sec-7) 参照）、必須ステータスチェック `verify`、直列履歴必須（`required_linear_history`）**、およびリポジトリ設定の**マージ時ブランチ自動削除（`delete_branch_on_merge: true`）**を有効化し、通常のマージ操作や履歴汚染を GitHub 公式機能で防止する。
+   - ※ 個人 `gh` の読み取り専用化（[設計書 §6](GITHUB_WRITE_ROLES_DESIGN.md#sec-6)）は**採用していない強化策（見送り中の将来の候補）**であり、また `bypass_actors` として `internal-dev` Team 等が残されている場合は個人認証の `--admin` 等で技術的にバイパスし得る。したがって、エージェントが個人 `gh` で承認・マージ・条件外の Issue 操作を実行できてしまうリスクは、引き続き文書の禁止で守る（詳細は [設計書 §3](GITHUB_WRITE_ROLES_DESIGN.md#sec-3) 参照）。
    - 各ロール（`メイン`、`設計担当`、`実装担当`、`レビュワー`）が GitHub に書き込む際の対象と手段のマトリクス（正本）は **[repo-workflow §7 GitHub 書き込み表](../../.agents/skills/repo-workflow/SKILL.md#github-write-matrix)** を参照する。
 
 ### 2.3 ブランチ保護設定とコミット push 主体に関する留意事項
@@ -83,15 +85,15 @@ GitHub App 自動認証基盤（Phase 1）および安全な連携ラッパー�
 
 GitHub App に付与する権限（Repository permissions）は、レビュー連携に必要な最小限のスコープに限定し、不要な特権を排除する。
 
-| 権限項目（Permission）  | アクセスレベル | 用途・理由                                                                            |
-| :---------------------- | :------------- | :------------------------------------------------------------------------------------ |
-| **Pull requests**       | `Read & write` | PR 作成（`pr create`）、レビューコメント取得（`pull`）、コメント投稿（`comment`）     |
-| **Issues**              | `Read & write` | 監査 Issue・Finding Issue の指摘取得（`pull-issue`）、コメント投稿（`comment-issue`） |
-| **Contents**            | `Read-only`    | コード、差分（diff）、ブランチ情報の読み取り                                          |
-| **Metadata**            | `Read-only`    | リポジトリ基本情報の取得（GitHub API 必須要件）                                       |
-| **Administration**      | `No access`    | 設定変更・権限変更の防止                                                              |
-| **Secrets / Variables** | `No access`    | 機密情報へのアクセス遮断                                                              |
-| **Workflows**           | `No access`    | CI ワークフロー改変の防止                                                             |
+| 権限項目（Permission）  | アクセスレベル | 用途・理由                                                                                                                                                                              |
+| :---------------------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pull requests**       | `Read & write` | PR 作成（`pr create`）、レビューコメント取得（`pull`）、コメント投稿（`comment`）                                                                                                       |
+| **Issues**              | `Read & write` | Issue の起票（`issue-create`）、クローズ（`issue-close`）、再オープン（`issue-reopen`）、既存ラベル付け外し（`issue-label`）、指摘取得（`pull-issue`）、コメント投稿（`comment-issue`） |
+| **Contents**            | `Read-only`    | コード、差分（diff）、ブランチ情報の読み取り                                                                                                                                            |
+| **Metadata**            | `Read-only`    | リポジトリ基本情報の取得（GitHub API 必須要件）                                                                                                                                         |
+| **Administration**      | `No access`    | 設定変更・権限変更の防止                                                                                                                                                                |
+| **Secrets / Variables** | `No access`    | 機密情報へのアクセス遮断                                                                                                                                                                |
+| **Workflows**           | `No access`    | CI ワークフロー改変の防止                                                                                                                                                               |
 
 ---
 
@@ -105,7 +107,10 @@ Phase 2 で実装された `scripts/review-sync.sh` は、本規約に完全に�
    - `reviewer` は CLI 引数で `--status <Approved|"Changes requested">` の指定が必須（スクリプトが外側ヘッダーとして自動付与し、ドラフト本文内の Status 行は送信時に安全に除去される）。
    - `reviewee` はメタデータ部に判定 `Status:` を記述不可（Finding 内の個別 Status のみ更新可能）。また `--status` の指定も禁止。
 3. **機密情報漏洩検査**:
-   - 送信前に GitHub トークン（`ghs_` 等）や秘密鍵ヘッダーの混入を機械的にスキャンし遮断。
+   - 送信前に GitHub トークン（`ghs_` 等）や秘密鍵ヘッダーの混入を機械的にスキャンし遮断（`comment` / `comment-issue` / `pr-create` / `issue-create` / `issue-close` / `issue-reopen` のタイトル・本文・コメントに共通適用）。
+4. **Bot 必須の Issue 操作サブコマンド（[設計書 §4](GITHUB_WRITE_ROLES_DESIGN.md#sec-4)）**:
+   - `issue-create`（起票）、`issue-close <N> --comment <理由> [--reason ...] [--duplicate-of <M>]`（クローズ、`--comment` 必須）、`issue-reopen <N> [--comment <理由>]`（再オープン）、`issue-label <N> (--add-label|--remove-label)...`（既存ラベルの付け外しのみ）を提供する。
+   - いずれも **Bot 認証を必須**とし、GitHub App 設定が無い環境では個人 `gh` へフォールバックせずエラーで停止する（タイムライン上の実行者を常に `<app-slug>[bot]` として識別可能にするため）。
 
 ### 4.1 Bot トークンを利用した PR 作成手順 (`review-sync.sh pr-create`)
 

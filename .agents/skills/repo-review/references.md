@@ -14,7 +14,7 @@
 - `herdr agent list`（および `herdr-orchestrator role show`）で pane と role の紐づけを確認。Registry の `worker.agent_name`（Role Binding 利用時は `pane_id` が格納済み）と reviewer 自身の `HERDR_PANE_ID`（`pane_id`）または live `agent.name` が一致すること（[設計 §11.4](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-4)）。
 - **GitHub 操作権限とコメント投稿条件（正本: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix)）**:
   - **コメント投稿条件**: 内部レビューはローカル完結を基本とし、依頼元から明示的に指示された場合（request や instruction での指定）に限り、対象 Finding Issue へレビュー結果をコメント投稿（`gh issue comment`）する。投稿前に Issue 番号・リポジトリ・対象 SHA を確認し、レビューGO を「解決完了」と表現しない。API エラー時はレビュー自体を失敗とせず警告として扱う。
-  - **クローズ・変更権限**: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) に従う。
+  - **Issue クローズ・再オープン・ラベル変更権限**: [repo-workflow §7](../repo-workflow/SKILL.md#github-write-matrix) および [設計書 §5](../../../docs/reviews/GITHUB_WRITE_ROLES_DESIGN.md#sec-5) に従う（Bot 経由・実行条件あり）。
 
 ---
 
