@@ -17,6 +17,7 @@ DEV_INSTALL = REPO_ROOT / "skills" / "herdr-orchestrator" / "install" / "dev-loc
 VERIFY = REPO_ROOT / "scripts" / "verify-orchestrator.sh"
 SNIPPET = REPO_ROOT / "scripts" / "print-automated-verification-snippet.sh"
 ADOPTION = REPO_ROOT / "skills" / "herdr-orchestrator" / "references" / "adoption.md"
+DEV_ADOPTION = REPO_ROOT / "docs" / "dev-adoption.md"
 VERIFY_LOG = REPO_ROOT / "docs" / "herdr-orchestrator-verification-log.md"
 SKILL_ROOT = REPO_ROOT / "skills" / "herdr-orchestrator"
 
@@ -112,13 +113,18 @@ class Phase8AdoptionTests(unittest.TestCase):
             self.assertTrue(cli.stat().st_mode & 0o111)
 
     def test_adoption_doc_links_installer_and_migration(self) -> None:
-        text = ADOPTION.read_text(encoding="utf-8")
-        self.assertIn("dev-local-install.sh", text)
-        self.assertIn("herdr-orchestration", text)
-        self.assertIn("Phase", text)
-        self.assertIn("test:orchestrator", text)
-        self.assertIn("verification-log", text)
-        self.assertIn("verify:orchestrator", text)
+        dev_text = DEV_ADOPTION.read_text(encoding="utf-8")
+        self.assertIn("dev-local-install.sh", dev_text)
+        self.assertIn("herdr-orchestration", dev_text)
+        self.assertIn("Phase", dev_text)
+        self.assertIn("test:orchestrator", dev_text)
+        self.assertIn("verification-log", dev_text)
+        self.assertIn("verify:orchestrator", dev_text)
+
+        user_text = ADOPTION.read_text(encoding="utf-8")
+        self.assertIn("distribution-install.md", user_text)
+        self.assertIn("public-cli.md", user_text)
+        self.assertIn("herdr-orchestrator/tasks/", user_text)
 
     def test_verify_and_snippet_scripts_exist(self) -> None:
         for path in (VERIFY, SNIPPET):

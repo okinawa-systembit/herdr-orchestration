@@ -22,7 +22,7 @@
 
 ## Herdr Orchestrator 実装
 
-作業順序は [実装 INDEX](docs/herdr-orchestrator-implementation-index.md)。CLI 入口は `skills/herdr-orchestrator/scripts/herdr-orchestrator`。段階 0–8 の自動テスト: `npm run test:orchestrator`。**開発時ローカルインストール**: `npm run install:orchestrator-dev`（`~/.agents/skills/herdr-orchestration`）— [dev-local-install.md](skills/herdr-orchestrator/references/dev-local-install.md)。導入前確認: `npm run verify:orchestrator`。配布方針: [distribution-install.md](skills/herdr-orchestrator/references/distribution-install.md)。§18 実機記録: [docs/herdr-orchestrator-verification-log.md](docs/herdr-orchestrator-verification-log.md)。
+作業順序は [実装 INDEX](docs/herdr-orchestrator-implementation-index.md)。CLI 入口は `skills/herdr-orchestrator/scripts/herdr-orchestrator`。段階 0–8 の自動テスト: `npm run test:orchestrator`。**開発時ローカルインストール**: `npm run install:orchestrator-dev`（`~/.agents/skills/herdr-orchestration`）— [dev-local-install.md](docs/dev-local-install.md)。導入前確認: `npm run verify:orchestrator`。配布方針: [distribution-install.md](skills/herdr-orchestrator/references/distribution-install.md)。§18 実機記録: [docs/herdr-orchestrator-verification-log.md](docs/herdr-orchestrator-verification-log.md)。
 PR を作成するときは必ず `bash scripts/review-sync.sh pr-create`（Bot）を使用する（役割別の作業・相談手順の共通入口は [repo-workflow](.agents/skills/repo-workflow/SKILL.md) を参照）。
 
 ## Herdr Orchestrator レビュー
