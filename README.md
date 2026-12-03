@@ -242,7 +242,7 @@ curl -fsSL 'https://raw.githubusercontent.com/okinawa-systembit/herdr-orchestrat
 ### Q. Codex Agent で「実行承認ダイアログ」が表示される
 
 - **正常な安全動作です**。ロール設定（`role set`）やタスク送信（`handoff`）は環境変更を伴うため、Codex のセキュリティ機構により人間の承認を求める設計になっています。
-- 承認ダイアログを出さずに Codex に完全に自動実行させたい場合は、[CLI リファレンス (public-cli.md)](skills/herdr-orchestrator/references/public-cli.md#61-実行承認設定-codex-execpolicy) を参照して許可ルールを追加してください。
+- 承認ダイアログを出さずに Codex に完全に自動実行させたい場合は、[エージェント固有設定 (agent-specific.md)](skills/herdr-orchestrator/references/agent-specific.md#1-実行承認で-cli-が止まる場合) を参照して許可ルールを追加してください。
 
 ### Q. Codex Agent でタスク受信時に「宛先不一致（caller_not_task_participant）」エラーで停止する
 
@@ -265,7 +265,7 @@ curl -fsSL 'https://raw.githubusercontent.com/okinawa-systembit/herdr-orchestrat
   **反映手順**:
   1. 他のペインで作業中の Codex タスクがないことを確認します。
   2. 起動中のデーモンを停止します：`codex app-server daemon stop`
-  3. 各ペインで Codex を再起動します（詳細は [CLI リファレンス (public-cli.md)](skills/herdr-orchestrator/references/public-cli.md#62-共有デーモンapp-serverの無効化設定codex-利用時の必須設定) を参照）。
+  3. 各ペインで Codex を再起動します（詳細は [エージェント固有設定 (agent-specific.md)](skills/herdr-orchestrator/references/agent-specific.md#2-ペイン-id-が誤って伝わる場合caller_not_task_participant-等) を参照）。
 
 ### Q. エージェントを再起動したらロール設定はどうなる？
 
