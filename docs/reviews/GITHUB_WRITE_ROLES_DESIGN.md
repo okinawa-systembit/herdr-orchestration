@@ -222,7 +222,7 @@
 - **運用への影響**:
   1. 承認の後に修正を push すると、人間が再度承認する必要がある（意図どおりの動作）。
   2. 必須ステータスチェックが strict なので、ほかの PR がマージされた後、ブランチを `main` に追従させる（Update branch）必要がある。この追従も push として扱われ、承認が外れる。**追従を先に済ませてから承認する**順にすれば、再承認は起きない。
-  3. D-1 の PR 番号の反映コミット（[repo-workflow §2.3](../../.agents/skills/repo-workflow/SKILL.md#pr-create)）は、PR の作成直後で人間の承認より前なので、影響しない。
+  3. D-1 の PR 番号反映による追加コミットは [Issue #214](https://github.com/okinawa-systembit/herdr-orchestration/issues/214) で廃止された。
 - `require_last_push_approval` は `false` のままにする。エージェントの push も人間のアカウントの SSH 鍵で行われるので、`true` にすると、人間が自分で承認できなくなる（[運用規約 §2.3](GITHUB_APP_AND_REVIEW_POLICY.md#23-ブランチ保護設定とコミット-push-主体に関する留意事項)）。
 - `bypass_actors`（Team、`bypass_mode: pull_request`）の扱いは、これまでどおり人間の管理判断とする。個人 `gh` が読み取り専用になれば、エージェントが bypass でマージする経路は無くなる。
 
