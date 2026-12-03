@@ -21,7 +21,7 @@ description: >-
   - 出力テンプレート正本（RVNNN.md、P3 1行形式）: **[references/template.md](references/template.md)**
   - チェックリスト群（基本方針、テスト実効性、Tier、波及確認 D-1〜3、ワイド A-1〜8）: **[references/checklists.md](references/checklists.md)**
   - 依頼側手順（request-create、ローカルコミット一意化）: **[references/requester.md](references/requester.md)**
-  - レビューイ手順（即時修正禁止、トリアージ、Decision 3 態）: **[references/reviewee.md](references/reviewee.md)**
+  - レビューイ手順（トリアージ、自律対応の境界、Decision 3 態）: **[references/reviewee.md](references/reviewee.md)**
   - GitHub PR 連携（review-sync 手順、--pr 明示指定）: **[references/github-pr.md](references/github-pr.md)**
 - **ドメイン固有ガイドライン**: Herdr Orchestrator の設計・実装・テストを変更する場合は **[docs/herdr-agent-review-guidelines.md](../../../docs/herdr-agent-review-guidelines.md)**（§2〜§26＋ドメイン固有 Blocking 例）を参照。
 
@@ -103,4 +103,4 @@ herdr-orchestrator result-submit <task.id> \
 - **依頼側（Requester）**:
   - 事前にローカルコミットを作成して SHA を一意化し（C-15）、`scripts/repo-review-helper request-create` で依頼書を作成して `--to レビュワー` へ sync handoff する。詳細は **[references/requester.md](references/requester.md)** 参照。
 - **レビューイ（Reviewee）**:
-  - 指摘受領後、**いきなりコードを修正することは禁止**。まず評価・Decision（`accept` / `reject` / `defer`）をチャットで人間に提示して合意を得てから、`accept` の項目のみ修正する（P3 のみなら再レビュー不要）。詳細は **[references/reviewee.md](references/reviewee.md)** 参照。
+  - 要件・スコープを変えない指摘は自律的に修正して再レビューを受け、スコープ変更・設計トレードオフ・`reject` 判断を伴う場合は人間（またはメイン）へ返す（判定が GO の場合は再レビュー不要）。正本は **[references/reviewee.md](references/reviewee.md)** 参照。
