@@ -60,8 +60,7 @@ bash scripts/review-sync.sh comment reviewer --pr <対象PR番号> --status "Cha
 ## 3. レビューイによる PR 対応ワークフロー
 
 1. **ドラフト取り込み**: `bash scripts/review-sync.sh pull reviewee` で最新レビューを取り込む。
-2. **事前評価（即時修正禁止）**: 各指摘を評価し Decision（`accept` / `reject` / `defer`）を策定する（[reviewee.md](reviewee.md) 参照）。
-3. **人間チャット提示**: 人間へトリアージ結果を提示し合意を得る。
-4. **修正実施**: 合意された `accept` の項目のみ修正し、テストを実行。
-5. **回答投稿と再レビュー依頼**:
-   `.input/review/reviewee-draft.md` を完成させ、`bash scripts/review-sync.sh check reviewee` で検証後、`bash scripts/review-sync.sh comment reviewee` で投稿し、レビュワーへ再レビューを依頼する。
+2. **トリアージと自律対応の切り分け**: 各指摘を評価し Decision（`accept` / `reject` / `defer`）を策定する。要件・スコープを変えない指摘はそのまま修正へ進み、スコープ変更・設計トレードオフ・`reject` 判断を伴う場合は人間（またはメイン）へ提示して合意を得る（正本: [reviewee.md](reviewee.md)）。
+3. **修正実施**: `accept` とした項目のみ修正し、テストを実行する（上記で判断を仰いだ項目は合意後に着手）。
+4. **回答投稿と再レビュー依頼**:
+   `.input/review/reviewee-draft.md` を完成させ、`bash scripts/review-sync.sh check reviewee` で検証後、`bash scripts/review-sync.sh comment reviewee` で投稿する（判定が GO の場合は再レビュー不要）。

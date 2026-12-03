@@ -58,4 +58,5 @@ herdr-orchestrator task-result <task.id>
 ```
 
 - `result.status`（`succeeded`）および `result.ref`（`docs/reviews/internal/<instance-id>/RVNNN.md`）を確認する。
+- **GO 後の再レビューは依頼しない**: 判定が **GO**（P3 のみ、または P2 Non-blocking のみ）の場合、指摘の対応は設計・実装担当の自己確認で完結させ、再レビューは依頼しない（基準の正本: [criteria.md#go-conditions](criteria.md#go-conditions)）。
 - レビュー結果（判定・指摘事項）を読み込み、[template.md#human-report](template.md#human-report) 形式で人間へチャット報告する。
