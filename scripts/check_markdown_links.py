@@ -31,6 +31,11 @@ EXCLUDE_PATH_PREFIXES = (
     os.path.normpath("docs/reviews/internal"),
 )
 
+# 配布 tarball に含まれるスキル文書・許可リンク先（release.yml と一致）
+DIST_SKILL_MD = os.path.normpath("skills/herdr-orchestrator/SKILL.md")
+DIST_REFERENCES_DIR = os.path.normpath("skills/herdr-orchestrator/references")
+DIST_SCRIPTS_DIR = os.path.normpath("skills/herdr-orchestrator/scripts")
+
 # 無視する URL スキーム
 IGNORED_SCHEMES = (
     "http://",
@@ -90,6 +95,23 @@ def is_excluded_path(rel_path: str) -> bool:
     norm = os.path.normpath(rel_path)
     for prefix in EXCLUDE_PATH_PREFIXES:
         if norm == prefix or norm.startswith(prefix + os.sep):
+            return True
+    return False
+
+
+def is_dist_markdown(rel_path: str) -> bool:
+    """配布 tarball 内の Markdown（SKILL.md / references/**）か判定する。"""
+    norm = os.path.normpath(rel_path)
+    return norm == DIST_SKILL_MD or norm.startswith(DIST_REFERENCES_DIR + os.sep)
+
+
+def is_within_dist_tarball(rel_dest: str) -> bool:
+    """リンク先パスが配布 tarball に含まれる範囲内か判定する。"""
+    norm = os.path.normpath(rel_dest)
+    if norm == DIST_SKILL_MD:
+        return True
+    for allowed_dir in (DIST_REFERENCES_DIR, DIST_SCRIPTS_DIR):
+        if norm == allowed_dir or norm.startswith(allowed_dir + os.sep):
             return True
     return False
 
@@ -255,10 +277,18 @@ def check_file_links(file_path: str, repo_root: str, cache: AnchorCache) -> tupl
                 dest_path = file_path
 
             # 1. リンク先ファイルの実在性
+            rel_dest = os.path.relpath(dest_path, repo_root) if os.path.isabs(dest_path) else dest_path
             if not os.path.exists(dest_path):
-                rel_dest = os.path.relpath(dest_path, repo_root) if os.path.isabs(dest_path) else dest_path
                 errors.append(
                     f"{rel_source}:{line_no}: リンク先ファイルが存在しません: '{target}' "
+                    f"(解決先: {rel_dest})"
+                )
+                continue
+
+            # 1b. 配布 tarball 内文書の外部相対リンク禁止（tarball 単体で完結させる）
+            if path_part and is_dist_markdown(rel_source) and not is_within_dist_tarball(rel_dest):
+                errors.append(
+                    f"{rel_source}:{line_no}: 配布 tarball に含まれないパスへの相対リンクです: '{target}' "
                     f"(解決先: {rel_dest})"
                 )
                 continue

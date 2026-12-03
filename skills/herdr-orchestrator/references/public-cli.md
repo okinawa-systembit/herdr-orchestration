@@ -1,10 +1,7 @@
-# Herdr Orchestrator — CLI リファレンス（開発者・Agent 向け別紙）
+# Herdr Orchestrator — CLI リファレンス
 
-正本: [§6.5](../../../docs/herdr-orchestrator/03-task-registry.md#sec-6-5)、[§14.2](../../../docs/herdr-orchestrator/07-skill-and-implementation.md#sec-14-2)
+コマンドラインツール `herdr-orchestrator` の詳細なコマンド仕様、引数・オプション、およびターミナルからの直接操作手順です。
 
-コマンドラインツール `herdr-orchestrator` の詳細なコマンド仕様、引数・オプション、およびターミナルからの直接操作手順です。日常の利用で AI Agent に自然言語で指示を出す場合は [README.md](../../../README.md) を参照してください。
-
-リポジトリ内入口: `skills/herdr-orchestrator/scripts/herdr-orchestrator`  
 インストール後リンク: `~/.local/bin/herdr-orchestrator`
 
 ---
@@ -50,7 +47,7 @@ herdr-orchestrator doctor
 正常時は終了コード 0 で診断 JSON が出力されます。セッション外で実行した場合は `herdr_env: false` となり終了コード 1 が返ります。
 診断 JSON の `registry_cleanup` フィールドには、全リポジトリ共有の Task Registry における総タスク数（`total_tasks`）、完了から 30 日以上経過して削除対象となるタスク件数（`eligible_count`）およびリポジトリ別内訳（`eligible_by_repository`）、孤立ロックファイル数（`orphan_lock_files_count`）、前回クリーンアップ日時（`last_cleanup_at`）が含まれます。
 また、`stale_in_progress` フィールド（`action: "await_human"`）には `task.status ∈ {in_progress, unknown}` かつ `result.status == "pending"` のうち、worktree 不在や Worker ペイン非生存・別用途転用などの強い信号（`signal_strength: "strong"`）または経過時間超過の弱い信号（`signal_strength: "weak"`、既定 86400 秒、環境変数 `HERDR_ORCHESTRATOR_STALE_IN_PROGRESS_SEC` で上書き可）に該当する要確認候補が読み取り専用で報告されます（候補の有無は終了コードに影響しません）。
-さらに、`skipped_completion` フィールド（`action: "await_human"`）には、タスク自体は終端化しているものの Requester 状態等により完了通知がスキップされた回復対象タスク（`completion.action == "resume_requester"` かつ `completion.status == "skipped"`、初回配送失敗による終端を除く）が `updated_at` 降順で報告されます（[Issue #183 設計書](../../../docs/herdr-orchestrator-skipped-completion.md)）。
+さらに、`skipped_completion` フィールド（`action: "await_human"`）には、タスク自体は終端化しているものの Requester 状態等により完了通知がスキップされた回復対象タスク（`completion.action == "resume_requester"` かつ `completion.status == "skipped"`、初回配送失敗による終端を除く）が `updated_at` 降順で報告されます。
 
 ### 2.2 リポジトリ識別子の初期化 (`identity init` / `identity show`)
 
@@ -99,7 +96,7 @@ herdr-orchestrator role show
 herdr-orchestrator role show --global
 ```
 
-- **読み取り専用・終了コード規則**: `role show` は Role Binding JSON を一切書き換えず、`live_status` の値（`pane_missing` / `pane_mismatch` / `unknown`）によって終了コードは変えず `0` を返します（ただし、Role ファイル自体の破損や読み込み失敗時は従来通りエラー終了コード `1` となります。詳細は [ワークスペース跨ぎ設計書 §4.4](../../../docs/herdr-orchestrator-cross-workspace.md#sec-4-4) を参照）。
+- **読み取り専用・終了コード規則**: `role show` は Role Binding JSON を一切書き換えず、`live_status` の値（`pane_missing` / `pane_mismatch` / `unknown`）によって終了コードは変えず `0` を返します（ただし、Role ファイル自体の破損や読み込み失敗時は従来通りエラー終了コード `1` となります）。
 - **実機状態照合（`targets[<role>].live_status`）**:
   - `live`: 登録ペイン（`pane_id`）が実在している状態。稼働時は指紋（`cwd`・`agent`・`terminal_id` / `agent_session_id`）が一致しており、エージェントが終了してシェル待機中の場合は `agent_status: "none"`, `reason: "agent_not_running"` が付与されます。
   - `pane_missing`: 指定された `pane_id` が現在の Herdr 実機上に存在しない状態（`reason: "pane_not_found"`）。
@@ -110,7 +107,7 @@ herdr-orchestrator role show --global
 
 > [!NOTE]
 > **なぜ `pane_missing`（ペイン不在）を機械的に自動削除しないのか？**  
-> Herdr 全体を再起動した直後は一時的に全ロールの旧 `pane_id` が不在（`pane_missing`）となりますが、Role Binding に残された `agent_session_id`・`cwd`・`agent` の指紋が、エージェント再起動後の**新ペイン自動追従（[§5.2 ケース K](../../../docs/herdr-orchestrator-cross-workspace.md#sec-5-2)）の唯一の手がかり**となります。そのため自動削除は行わず、`role show` で状態を見える化した上で、人間またはエージェントが「完全に閉じて不要になったロール」と判断したものを `role clear <role>` で明示的に整理する方式をとっています。
+> Herdr 全体を再起動した直後は一時的に全ロールの旧 `pane_id` が不在（`pane_missing`）となりますが、Role Binding に残された `agent_session_id`・`cwd`・`agent` の指紋が、エージェント再起動後の**新ペイン自動追従の唯一の手がかり**となります。そのため自動削除は行わず、`role show` で状態を見える化した上で、人間またはエージェントが「完全に閉じて不要になったロール」と判断したものを `role clear <role>` で明示的に整理する方式をとっています。
 
 ### 3.3 ロールの解除と不要設定の手動整理 (`role clear`)
 
@@ -191,7 +188,7 @@ herdr-orchestrator handoff \
 - `--instruction <text>`: Worker Agent への指示本文。
 - `--result-wait-timeout-sec <seconds>`: 同期（`--mode sync`）実行時の完了待機タイムアウト秒数（既定値: 1800 秒 / 30分）。
 - **観測 cwd の出力と警告（`cwd_sources` / `warnings`）**: 出力 JSON には `cwd_sources: {"requester": "foreground" | "pane_cwd", "worker": "foreground" | "pane_cwd"}` が含まれます。`foreground_cwd` が取得できずペインの `cwd`（`pane_cwd`）で代用検証した場合は、1 プロセス・1 ペインにつき 1 回標準エラーに `[herdr-orchestrator] warning: foreground_cwd unavailable for pane <pane_id>; verified with pane cwd <path> (cwd_source=pane_cwd).` が出力され、出力 JSON の `warnings` に `{"code": "foreground_cwd_unavailable", "party": ..., "pane_id": ..., "cwd": ...}` が追加されます。なお、Role Binding なしの Pattern A 依頼先選定では `pane_cwd` を許可せず `worker_unavailable`（`details.reason = "foreground_cwd_required"`）で拒否します。
-- **厳格モード切替（`HERDR_ORCHESTRATOR_REQUIRE_FOREGROUND_CWD`）**: 環境変数 `HERDR_ORCHESTRATOR_REQUIRE_FOREGROUND_CWD` を `1` に設定すると、検証の層および `role set` で `pane_cwd` を一括拒否して従来どおり `foreground_cwd` 必須に戻せます（未設定・空文字・`0` は既定の代用あり）。なお、`HERDR_ORCHESTRATOR_STALE_*` は不正な値を既定値へフォールバックするのに対し、本変数は安全上の切り替えであるため `1` / `0` 以外の不正な値が指定された場合は標準エラーに警告を出力した上で**厳格として扱います**（[設計書 §6](../../../docs/herdr-orchestrator-foreground-cwd-fallback.md#sec-6)）。
+- **厳格モード切替（`HERDR_ORCHESTRATOR_REQUIRE_FOREGROUND_CWD`）**: 環境変数 `HERDR_ORCHESTRATOR_REQUIRE_FOREGROUND_CWD` を `1` に設定すると、検証の層および `role set` で `pane_cwd` を一括拒否して従来どおり `foreground_cwd` 必須に戻せます（未設定・空文字・`0` は既定の代用あり）。なお、`HERDR_ORCHESTRATOR_STALE_*` は不正な値を既定値へフォールバックするのに対し、本変数は安全上の切り替えであるため `1` / `0` 以外の不正な値が指定された場合は標準エラーに警告を出力した上で**厳格として扱います**。
 
 ---
 
@@ -207,7 +204,7 @@ herdr-orchestrator task-status <task_id>
 
 ### 5.2 タスク一覧の参照とクラッシュ再起動後の状態確認手順 (`task-list`)
 
-Task Registry 内のタスクを読み取り専用で一覧表示します。PC や Herdr の再起動・異常終了後に残存タスクを確認する際にも使用します（詳細は [task-list 設計書 §7.1](../../../docs/herdr-orchestrator-task-list.md#71-想定手順)）。
+Task Registry 内のタスクを読み取り専用で一覧表示します。PC や Herdr の再起動・異常終了後に残存タスクを確認する際にも使用します。
 
 ```bash
 herdr-orchestrator task-list --worktree "$(git rev-parse --show-toplevel)"
@@ -236,7 +233,7 @@ herdr-orchestrator task-list --worktree "$(git rev-parse --show-toplevel)"
 # 成果物ファイル（相対パス）と要約を提出
 herdr-orchestrator result-submit <task_id> \
   --result-status succeeded \
-  --result-ref "docs/reviews/internal/<instance-id>/RV001.md" \
+  --result-ref "reports/review-result.md" \
   --summary "コードレビュー完了。指摘なし（GO）。"
 
 # 成果物ファイルを作らず、要約のみで提出（クロスワークスペース調査等、2000文字以内）
@@ -245,7 +242,7 @@ herdr-orchestrator result-submit <task_id> \
   --summary "調査完了。設定ファイルのタイムアウト値不足が原因でした。"
 ```
 
-- **自動 lazy cleanup**: `result-submit` 完了時、バックグラウンドで 1 日 1 回、完了後 30 日以上経過した古いタスクおよび孤立ロックファイルの非ブロッキングクリーンアップ（[§6.8](../../../docs/herdr-orchestrator/03-task-registry.md#sec-6-8)）が best-effort で実行されます。クリーンアップが失敗した場合でも警告を標準エラー出力するのみで、結果提出自体の成功は維持されます。
+- **自動 lazy cleanup**: `result-submit` 完了時、バックグラウンドで 1 日 1 回、完了後 30 日以上経過した古いタスクおよび孤立ロックファイルの非ブロッキングクリーンアップが best-effort で実行されます。クリーンアップが失敗した場合でも警告を標準エラー出力するのみで、結果提出自体の成功は維持されます。
 - **完了通知スキップ時の標準エラー警告**: `result-submit` 内の best-effort completion で `completion_chain.completion.status == "skipped"` となった場合、標準出力 JSON は変更せず `stderr` へ `[herdr-orchestrator] warning: completion skipped (<reason>); requester was not notified. ...` の 1 行警告を出力します。
 - **`--result-ref` の扱い（外部送信なし）**: `--result-ref` はローカルの Task Registry に worktree 相対パス文字列を記録するのみで、ファイル内容の読み込みや外部送信は一切行いません。実行環境の安全判定でブロックされた場合は引数を言い換えて回避せず、人間に承認を求めてください。
 
@@ -259,7 +256,7 @@ herdr-orchestrator task-result <task_id>
 
 ### 5.5 未確定 dispatch の復旧 (`reconcile-dispatch`)
 
-handoff の途中停止等により `dispatch.status: pending` のまま残ったタスクを、`uncertain` または `failed` に確定させて安全に復旧します（詳細は [03-task-registry.md](../../../docs/herdr-orchestrator/03-task-registry.md#sec-6-12) を参照）。
+handoff の途中停止等により `dispatch.status: pending` のまま残ったタスクを、`uncertain` または `failed` に確定させて安全に復旧します。
 
 ```bash
 herdr-orchestrator reconcile-dispatch <task_id> \
@@ -274,7 +271,7 @@ herdr-orchestrator reconcile-dispatch <task_id> \
 
 ### 5.6 Task Registry の整理 (`cleanup-registry`)
 
-Task Registry 内の古いタスク（作成から 30 日以上経過かつ terminal 状態）および対応するタスクが存在しない孤立ロックファイルを整理します（詳細は [クリーンアップ設計書](../../../docs/herdr-orchestrator-task-registry-cleanup.md) を参照）。
+Task Registry 内の古いタスク（作成から 30 日以上経過かつ terminal 状態）および対応するタスクが存在しない孤立ロックファイルを整理します。
 
 ```bash
 # 実削除を行わず、削除対象タスク一覧と孤立ロック数を確認
@@ -292,7 +289,7 @@ herdr-orchestrator cleanup-registry
 
 ### 5.7 タスクのキャンセル (`cancel-task`)
 
-Worker ペインの喪失や worktree 削除等により復帰不能となった滞留タスク（`task.status ∈ {in_progress, unknown}`）を、`cancelled` 状態へ安全に終端化します（詳細は [タスクキャンセル設計書](../../../docs/herdr-orchestrator-task-cancellation.md) を参照）。
+Worker ペインの喪失や worktree 削除等により復帰不能となった滞留タスク（`task.status ∈ {in_progress, unknown}`）を、`cancelled` 状態へ安全に終端化します。
 
 ```bash
 herdr-orchestrator cancel-task <task_id> --reason "Worker ペイン喪失のため中断"
@@ -327,12 +324,12 @@ prefix_rule(pattern=["herdr-orchestrator", "result-submit"], decision="allow")
 
 > [!IMPORTANT]
 > **副作用を伴うコマンド（`role set`, `role clear`, `handoff`）の扱い**  
-> `role set` や `handoff` は Role Binding の書き換えや UI 表示名変更、相手ペインへのプロンプト送信などの環境変更（副作用）を伴うため、公式テンプレートでは意図的に自動許可（`allow`）から除外されており、Codex 側の通常承認プロンプト（Human-in-the-loop）が表示されます（方針の詳細は [install/README.md](../install/README.md#21-コマンド分類と許可方針) を参照）。  
+> `role set` や `handoff` は Role Binding の書き換えや UI 表示名変更、相手ペインへのプロンプト送信などの環境変更（副作用）を伴うため、公式テンプレートでは意図的に自動許可（`allow`）から除外されており、Codex 側の通常承認プロンプト（Human-in-the-loop）が表示されます。  
 > ※ `role` コマンド全体を一括許可（`pattern=["herdr-orchestrator", "role"]`）すると、`role clear --all --global` まで無条件で自動実行されるリスクがあります。設定変更や委託は人間の承認を経て実行することが推奨されます。
 
 ### 6.2 共有デーモン（`app-server`）の無効化設定（Codex 利用時の必須設定）
 
-Codex CLI（v0.157.0 以降）において、デフォルトで自動起動されるバックグラウンドデーモン（`codex app-server --managed-daemon`）が、最初に起動したペインの環境変数（`HERDR_PANE_ID` 等）を保持し続ける問題が確認されています（詳細は [Issue #122](https://github.com/okinawa-systembit/herdr-orchestration/issues/122) / Herdr 公式 [#4649](https://github.com/herdrdev/herdr/issues/4649) を参照）。
+Codex CLI（v0.157.0 以降）において、デフォルトで自動起動されるバックグラウンドデーモン（`codex app-server --managed-daemon`）が、最初に起動したペインの環境変数（`HERDR_PANE_ID` 等）を保持し続ける問題が確認されています（詳細は Herdr 公式 [#4649](https://github.com/herdrdev/herdr/issues/4649) を参照）。
 
 別ペインで Codex を起動してタスクを受信・実行した際に、呼び出し元ペインの誤認（`caller_not_task_participant`）による安全停止を防ぐため、**Codex 利用時は共有デーモンを無効化して各ペインのシェルプロセスツリー配下で動作させる設定が必須**となります。
 

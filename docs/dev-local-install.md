@@ -1,7 +1,7 @@
 # 開発時ローカルインストール
 
 **git clone を編集しながら** Orchestrator を触る手順。Skill のユーザーグローバル配置は専用スクリプトで行う。  
-**配布**（curl \| bash 等）は [distribution-install.md](distribution-install.md)（方針のみ）。
+**配布**（curl \| bash 等）は [distribution-install.md](../skills/herdr-orchestrator/references/distribution-install.md)（方針のみ）。
 
 ## 1. Skill 名・配置先（Cursor / Codex / Agy 共通）
 
@@ -17,7 +17,7 @@
 
 ## 2. 前提
 
-- [§17.1–17.2](../../../docs/herdr-orchestrator/08-adoption-and-verification.md#sec-17-1): Herdr 確認、公式 **herdr** Skill。
+- [§17.1–17.2](herdr-orchestrator/08-adoption-and-verification.md#sec-17-1): Herdr 確認、公式 **herdr** Skill。
 - Node.js: `npm install` 後 `npm run test:orchestrator`。
 - Agent pane: **`HERDR_ENV=1`**。Orchestrator CLI は pane 内のみ。
 
@@ -84,7 +84,7 @@ which herdr-orchestrator   # 例: ~/.local/bin/herdr-orchestrator
 export PATH="${HOME}/.local/bin:${PATH}"
 ```
 
-コマンド一覧: [public-cli.md](public-cli.md)。
+コマンド一覧: [public-cli.md](../skills/herdr-orchestrator/references/public-cli.md)。
 
 ## 6. 本リポジトリ内のその他 Skill
 
@@ -110,6 +110,6 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 ## 9. 関連
 
-- 配布方針: [distribution-install.md](distribution-install.md)
-- §17 参照: [adoption.md](adoption.md)
-- スクリプト: [install/dev-local-install.sh](../install/dev-local-install.sh)
+- 配布方針: [distribution-install.md](../skills/herdr-orchestrator/references/distribution-install.md)
+- §17 参照: [dev-adoption.md](dev-adoption.md)
+- スクリプト: [install/dev-local-install.sh](../skills/herdr-orchestrator/install/dev-local-install.sh)

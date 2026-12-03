@@ -1,6 +1,6 @@
 # 配布インストール・リリース・更新仕様
 
-開発時は [dev-local-install.md](dev-local-install.md) と `install/dev-local-install.sh` を使う。本書は **clone なしで導入・更新する配布環境** の正式仕様。パッケージマネージャ（npm/pip 等）は使わず、GitHub Releases の Release Tarball を活用した `curl | bash` インストールと、更新手順（現行版は `install.sh` 再実行、将来拡張として `herdr-orchestrator update` CLI 予定）を提供する。
+本書は **clone なしで導入・更新する配布環境** の正式仕様。パッケージマネージャ（npm/pip 等）は使わず、GitHub Releases の Release Tarball を活用した `curl | bash` インストールと、更新手順（現行版は `install.sh` 再実行、将来拡張として `herdr-orchestrator update` CLI 予定）を提供する。
 
 ※ **対象動作環境**: **WSL2（Ubuntu）** 限定。Windows ネイティブ環境および macOS への対応は不要。電源断、WSL 強制終了、SIGKILL からの自動復旧は保証対象外とし、通常のスクリプトエラーやシグナル中断に対する既存インストールの保護・復旧を保証する。
 
@@ -457,7 +457,7 @@ herdr-orchestrator update [--version <tag>] [--force] [--dry-run]
 ### 4.3 更新ポリシー・排他制御と運用制約
 
 - **自動更新の禁止**:
-  - タスク実行中の予期せぬ破壊や競合を防ぐため、バックグラウンドでの自動更新は行わない（[09-maintenance-and-roadmap.md §20.4](../../../docs/herdr-orchestrator/09-maintenance-and-roadmap.md#sec-20-4) の原則に準拠）。
+  - タスク実行中の予期せぬ破壊や競合を防ぐため、バックグラウンドでの自動更新は行わない。
 - **インストール・更新処理同士の排他制御**:
   - `install.sh` と将来の `herdr-orchestrator update` は同一のインストールロック（`~/.agents/skills/.herdr-orchestrator.install.lock` に対する `flock` 排他ロック）を使用し、複数インストーラや更新処理が同時並行で実行されることを防止する。
   - 通常の Orchestrator CLI 処理（`handoff`、`result-submit`、`resume-task` 等）にはロック処理を追加せず、既存のタスク処理パイプラインへのオーバーヘッドや複雑性を排除する（`.maintenance.lock` は導入しない）。

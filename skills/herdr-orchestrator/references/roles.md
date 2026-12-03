@@ -1,7 +1,5 @@
 # Logical roles と Role Binding
 
-正本: [§4](../../../docs/herdr-orchestrator/02-roles-and-task-contract.md#sec-4)、[herdr-orchestrator-cross-workspace.md](../../../docs/herdr-orchestrator-cross-workspace.md)（グローバル Skill 単体配置時は [design-links.md](design-links.md)）
-
 ## 標準ロールと日本語・カスタムロール名
 
 | 標準 Role（Pattern A 対応） | 用途                 |
@@ -66,8 +64,6 @@ herdr-orchestrator role show --global
 - Role Binding が未設定の標準4ロール（`design`, `reviewer`, `implementer`, `orchestrator`）では、同一 Git worktree 内の Pattern A 命名（`r-<hash16>-<role>`）による解決へフォールバックする。
 
 ## 複数プロジェクト連携とプロジェクトカタログ (`project`)
-
-正本: [§4.5](../../../docs/herdr-orchestrator-cross-workspace.md#sec-4-5)
 
 特定リポジトリに属する開発ロール（`reviewer`, `implementer` 等）を別プロジェクトから相互に呼び出せるよう、各プロジェクトのローカルスコープをカタログ（`projects.json`）にエイリアス登録して管理します。
 

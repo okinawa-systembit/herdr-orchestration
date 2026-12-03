@@ -196,6 +196,53 @@ class TestCheckFileLinks(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("アンカーが存在しません", errors[0])
 
+    def test_dist_markdown_rejects_external_relative_links(self) -> None:
+        skill_dir = os.path.join(self.test_dir, "skills", "herdr-orchestrator")
+        refs_dir = os.path.join(skill_dir, "references")
+        install_dir = os.path.join(skill_dir, "install")
+        docs_dir = os.path.join(self.test_dir, "docs")
+        os.makedirs(refs_dir)
+        os.makedirs(install_dir)
+        os.makedirs(docs_dir)
+
+        skill_md = os.path.join(skill_dir, "SKILL.md")
+        ref_a = os.path.join(refs_dir, "a.md")
+        ref_b = os.path.join(refs_dir, "b.md")
+        install_readme = os.path.join(install_dir, "README.md")
+        ext_doc = os.path.join(docs_dir, "design.md")
+
+        for path, body in (
+            (ref_b, "# Ref B\n"),
+            (install_readme, "# Install\n"),
+            (ext_doc, "# Design\n"),
+        ):
+            with open(path, "w", encoding="utf-8") as fp:
+                fp.write(body)
+
+        # tarball 内完結リンクと外部 URL は許可
+        with open(skill_md, "w", encoding="utf-8") as fp:
+            fp.write(
+                "# Skill\n"
+                "- [Ref B](references/b.md)\n"
+                "- [External](https://github.com/okinawa-systembit/herdr-orchestration)\n"
+            )
+        errors_ok, _ = check_file_links(skill_md, self.test_dir, self.cache)
+        self.assertEqual(errors_ok, [])
+
+        # tarball 外（docs/, install/）への相対リンクは実在していても拒否
+        with open(ref_a, "w", encoding="utf-8") as fp:
+            fp.write(
+                "# Ref A\n"
+                "- [OK sibling](b.md)\n"
+                "- [OK skill](../SKILL.md)\n"
+                "- [NG docs](../../../docs/design.md)\n"
+                "- [NG install](../install/README.md)\n"
+            )
+        errors_ng, _ = check_file_links(ref_a, self.test_dir, self.cache)
+        self.assertEqual(len(errors_ng), 2)
+        for err in errors_ng:
+            self.assertIn("配布 tarball に含まれないパスへの相対リンクです", err)
+
 
 class TestDirectoryScanning(unittest.TestCase):
     """ディレクトリ走査および除外パターンのテスト。"""

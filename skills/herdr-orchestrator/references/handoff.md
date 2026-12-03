@@ -1,12 +1,10 @@
 # Handoff 概要
 
-正本: [§7–8](../../../docs/herdr-orchestrator/04-handoff-and-requester.md#sec-7)、[§6.11](../../../docs/herdr-orchestrator/03-task-registry.md#sec-6-11)（単体配置時は [design-links.md](design-links.md)）。
-
 - sync: Registry `result.status` terminal で完了（`agent prompt --wait` だけに依存しない）。
 - async: dispatch 確定後 return。completion は `result-submit` 連鎖または `resume-task`。
-- 配送安全: [§11.4](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-4)（最小 prompt + 受信側 Registry 検証）。
+- 配送安全: 最小 prompt + 受信側 Registry 検証。
 
-`herdr-orchestrator handoff` は public CLI で提供（段階 4+）。repository 側は [worker-receive.md](worker-receive.md) / [requester-receive.md](requester-receive.md) を Skill に組み込む。
+`herdr-orchestrator handoff` は public CLI で提供。repository 側は [worker-receive.md](worker-receive.md) / [requester-receive.md](requester-receive.md) を Skill に組み込む。
 
 ## 委託前（Requester）の手順
 
@@ -24,8 +22,6 @@
 
 ## クロスワークスペース配送・スコープ重複・ペイン状態変更時の対応
 
-正本: [herdr-orchestrator-cross-workspace.md](../../../docs/herdr-orchestrator-cross-workspace.md)
-
 - **ローカルとグローバルの同名ロール重複（`worker_role_scope_ambiguous`）**:
   - `--scope` 未指定時にローカルとグローバルの両方に同名ロールが登録されている場合、CLI は自動選択せず `worker_role_scope_ambiguous` で停止する。
   - エージェントは出力 JSON の `local_candidate.display_summary` と `global_candidate.display_summary`（**ワークスペース番号・ワークスペース名・ロール表示名・エージェント種別**）を人間に提示し、どちらへ依頼するか確認した上で `--scope local` または `--scope global` を付けて再実行する。
@@ -40,8 +36,6 @@
   - **相手先 Role Binding 書き込み禁止（読み取り専用）**: 相手先プロジェクトの Role Binding に対する自動追従や指紋更新による書き込みは行いません。相手ペインが閉鎖またはコンテキスト変化している場合は、推測追従を行わずエラー（`worker_pane_closed_or_missing` または `worker_context_changed`）で安全停止します。
 
 ## Git 未初期化ディレクトリでのエラー対応
-
-正本: [herdr-orchestrator-identity-uuid.md](../../../docs/herdr-orchestrator-identity-uuid.md#7-git-未初期化ディレクトリの取り扱い)
 
 - **CLI 側の責務**:
   - 対象ディレクトリが Git 管理外であることを検出した場合、専用エラーコード `git_repository_not_initialized` を返して非ゼロ終了する（一時 UUID 発行や不完全なタスク登録は行わない）。
@@ -68,8 +62,6 @@ Gitの初期化は自動実行していません。
 
 ## Recovery Runbook（Worker 途中停止時の復旧手順）
 
-正本: [herdr-orchestrator-task-cancellation.md §6](../../../docs/herdr-orchestrator-task-cancellation.md#sec-6)
-
 `handoff --mode async` 後に完了通知が返らず、Worker の利用枠切れ・クラッシュ・ペイン閉鎖等で未完了のまま滞留している場合は、以下の判断フローで終端化する（Registry JSON の直接編集や `rm` は厳禁）：
 
 1. **残存未完了タスクの確認**:
@@ -87,13 +79,13 @@ Recovery Runbook は Worker が途中停止した場合の復旧手順であり�
 
 1. **前提（黙って迂回しない）**: Orchestrator のコマンドが止まったら、まず原因（エラーコード等）を人間にチャットで報告する。人間が了承した場合に限り、Herdr 公式 CLI を使う。
 2. **使うコマンド**: `herdr agent list` / `herdr agent get <pane_id>`（宛先の確認）、`herdr agent prompt <target> "<依頼文>"`（送信）、`herdr agent read <target>`（画面を読む）。
-3. **細部の調べ方**: オプションや挙動の細部は Herdr のバージョンに依存するため、次の公式情報源から確認する（公式 Skill を互換レイヤーとはみなさない。設計 [§20](../../../docs/herdr-orchestrator/09-maintenance-and-roadmap.md#sec-20)）。
+3. **細部の調べ方**: オプションや挙動の細部は Herdr のバージョンに依存するため、次の公式情報源から確認する（公式 Skill を互換レイヤーとはみなさない）。
    - `herdr agent --help` / `herdr agent prompt --help`
    - `herdr --skill`（現在の Herdr release に対応する公式 Skill。`HERDR_ENV=1` が前提）
    - [https://herdr.dev/llms.txt](https://herdr.dev/llms.txt)
 4. **固有の運用方針（バージョン非依存）**:
-   - **送る前に宛先を確認する**: 宛先の `pane_id` とリポジトリが正しいこと、および**宛先が `idle` / `done` であること**を `herdr agent get` で自ら確認する。`working` / `blocked` / `unknown` の場合は送らず、待つか人間に報告する（設計 [§11.3](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-3)・[§11.4](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-4)）。宛先と同じロールを担えそうな別のペインへ、勝手に切り替えない。
-   - **結果の確認**: 結果は通常の成果物や会話（人間の仲介）で確認する。Herdr の `settled`（`idle` / `done`）はタスク完了の根拠にしない（設計 [§7.1](../../../docs/herdr-orchestrator/04-handoff-and-requester.md#sec-7-1)）。
+   - **送る前に宛先を確認する**: 宛先の `pane_id` とリポジトリが正しいこと、および**宛先が `idle` / `done` であること**を `herdr agent get` で自ら確認する。`working` / `blocked` / `unknown` の場合は送らず、待つか人間に報告する。宛先と同じロールを担えそうな別のペインへ、勝手に切り替えない。
+   - **結果の確認**: 結果は通常の成果物や会話（人間の仲介）で確認する。Herdr の `settled`（`idle` / `done`）はタスク完了の根拠にしない。
    - **二重送信の防止**: 送信がタイムアウトや失敗になっても、入力が送られていないとは限らない。再送の前に必ず `herdr agent read` で状態を確認する。
    - **迂回時の制約**: この迂回では、Task Registry による追跡、sync の結果待ち、`doctor` の検出、および配送前の安全確認（宛先の状態・`pane_id`・リポジトリの検証）が**効かない**。
 5. **依頼先（受け取る側）の扱い**:

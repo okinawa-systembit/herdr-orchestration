@@ -19,7 +19,7 @@ description: >-
 
 # herdr-orchestration（中央 Skill）
 
-実装の作業順序と設計書パスは [references/design-links.md](references/design-links.md)（リポジトリ同梱時は `docs/` 配下を正本とする）。**開発 clone** の PATH・Skill 配置: [references/dev-local-install.md](references/dev-local-install.md)。
+リポジトリ: [https://github.com/okinawa-systembit/herdr-orchestration](https://github.com/okinawa-systembit/herdr-orchestration)
 
 ## Agent の原則
 
@@ -64,7 +64,7 @@ install 後は PATH 上の **`herdr-orchestrator`**（`~/.local/bin` → `~/.age
 - レジストリ整理（`HERDR_ENV` 不要）: `cleanup-registry`（`--dry-run`, `--json`。完了後 30 日経過タスク・孤立ロックの整理）
 - 復旧・再開: `reconcile-dispatch`、`resume-task`、`reset-completion`、`recover-completion`、`cancel-task`（`HERDR_ENV` 不要）
 
-コマンド一覧およびクラッシュ再起動後のタスク状態確認手順: [references/public-cli.md](references/public-cli.md)（正本は設計 [§6.5](../../docs/herdr-orchestrator/03-task-registry.md#sec-6-5)）。
+コマンド一覧およびクラッシュ再起動後のタスク状態確認手順: [references/public-cli.md](references/public-cli.md)。
 
 ## 責務境界
 
@@ -76,9 +76,9 @@ install 後は PATH 上の **`herdr-orchestrator`**（`~/.local/bin` → `~/.age
 
 受信側必須手順（複製せずリンク）:
 
-- Worker: [references/worker-receive.md](references/worker-receive.md)（§11.4）
+- Worker: [references/worker-receive.md](references/worker-receive.md)
 - Requester（completion 後）: [references/requester-receive.md](references/requester-receive.md)
 
-Handoff 概要: [references/handoff.md](references/handoff.md)。本リポジトリ: [repo-workflow](../../.agents/skills/repo-workflow/SKILL.md) / [repo-review](../../.agents/skills/repo-review/SKILL.md)。
+Handoff 概要: [references/handoff.md](references/handoff.md)。
 
-導入・移行・§18 記録: [references/adoption.md](references/adoption.md)（`install/setup.sh`）。
+導入・前提: [references/adoption.md](references/adoption.md) / 配布インストール・更新: [references/distribution-install.md](references/distribution-install.md)。
