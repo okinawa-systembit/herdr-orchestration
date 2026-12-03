@@ -24,22 +24,36 @@ class TestCheckDocsStatus(unittest.TestCase):
         docs_dir = os.path.join(self.temp_dir, "docs")
         os.makedirs(docs_dir, exist_ok=True)
 
-        # 正常な設計書
-        doc1 = os.path.join(docs_dir, "herdr-orchestrator-sample.md")
-        with open(doc1, "w", encoding="utf-8") as f:
-            f.write("# Sample Doc\n\n- **対象 Issue**: #1\n- **ステータス**: 実装完了（PR #10 / v0.1.0 にてマージ済み）\n")
+        # 正常な設計書（新形式: 括弧なし・リリース版、および旧形式）
+        valid_cases = [
+            ("herdr-orchestrator-new-plain.md", "実装完了"),
+            ("herdr-orchestrator-new-release.md", "実装完了（v0.9.0）"),
+            ("herdr-orchestrator-legacy-pr.md", "実装完了（PR #10 にてマージ済み）"),
+            ("herdr-orchestrator-legacy-pr-ver.md", "実装完了（PR #10 / v0.1.0 にてマージ済み）"),
+        ]
+        for filename, status_text in valid_cases:
+            fpath = os.path.join(docs_dir, filename)
+            with open(fpath, "w", encoding="utf-8") as f:
+                f.write(f"# Sample Doc\n\n- **対象 Issue**: #1\n- **ステータス**: {status_text}\n")
 
         errors = check_doc_headers(self.temp_dir)
         self.assertEqual(errors, [])
 
         # 不正なステータスを持つ設計書
-        doc2 = os.path.join(docs_dir, "herdr-orchestrator-invalid.md")
-        with open(doc2, "w", encoding="utf-8") as f:
-            f.write("# Invalid Doc\n\n- **対象 Issue**: #2\n- **ステータス**: 実装前設計案\n")
+        invalid_cases = [
+            ("herdr-orchestrator-invalid-word.md", "実装前設計案"),
+            ("herdr-orchestrator-invalid-empty-paren.md", "実装完了（）"),
+            ("herdr-orchestrator-invalid-trailing.md", "実装完了 v0.9.0"),
+        ]
+        for filename, status_text in invalid_cases:
+            fpath = os.path.join(docs_dir, filename)
+            with open(fpath, "w", encoding="utf-8") as f:
+                f.write(f"# Invalid Doc\n\n- **対象 Issue**: #2\n- **ステータス**: {status_text}\n")
 
         errors = check_doc_headers(self.temp_dir)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("無効なステータス表記", errors[0])
+        self.assertEqual(len(errors), len(invalid_cases))
+        for err in errors:
+            self.assertIn("無効なステータス表記", err)
 
     def test_agents_md_forbidden_status_words(self):
         # 正常な AGENTS.md（ステータス語なし）

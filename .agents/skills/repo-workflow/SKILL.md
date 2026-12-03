@@ -87,7 +87,6 @@ rm -f .input/tmp/pr-body.md
 
 - ※ `git push` が失敗した場合（SSH 認証エラー等を含む）は、先に進まず人間に報告する。
 - PR 作成後、`gh pr checks` で CI の通過を確認し、ローカルレビュー（`repo-review`）で GO を得たコミット SHA と PR の HEAD SHA が一致していることを確認してから、`git switch main` で作業ツリーを `main` に戻す。
-  - ※ **GO 後の追加コミットの例外（D-1 PR 番号反映）**: ローカルレビュー GO 後に許容される追加コミットは、D-1 における設計書ヘッダーへの PR 番号反映（ステータス行の `PR #NN` 更新）のみとし、その差分は PR 最終判定コメント時にレビュワーへ伝える（それ以外の変更が入った場合は再度ローカルレビューを受ける）。
 
 ### 2.4 完了報告（Worker: `result-submit`）と結果確認（Requester: `task-result`）
 
@@ -178,14 +177,13 @@ rm -f .input/tmp/pr-body.md
    - 共通手順（2.2）に従い、`main`（特例指示がある場合は指定ブランチ）から `issue-<N>-<topic>-impl` を新規作成する。
 3. **実装・文書更新・テスト検証**:
    - コードおよび単体テスト（設計書指定のテスト ID）を実装する。
-   - 依頼書で指定された **差分外波及チェック（D-1〜D-3）** の更新（設計書ヘッダーの `実装完了（PR #NN にてマージ済み）` 更新、節冒頭の「未実装」注記の解除、`public-cli.md` / `--help` 整合など）を行う。
+   - 依頼書で指定された **差分外波及チェック（D-1〜D-3）** の更新（設計書ヘッダーの `実装完了` 更新、節冒頭の「未実装」注記の解除、`public-cli.md` / `--help` 整合など）を行う。
    - `npm run test:orchestrator`（必要に応じ `npm run verify:orchestrator`）、および Markdown を変更した場合は `npm run format:md && npm run check:md` を実行し、すべてパスした状態で**ローカルコミット（未 push）**を作成する。
 4. **PR 作成前のローカル実装レビュー依頼（必須）**:
    - [repo-review の依頼側手順](../repo-review/references/requester.md#requester-procedure)に従い（レビュースキルや関連レビュー文書自体の改修時は [review-skill-audit](../review-skill-audit/SKILL.md) モード B を使用）、ローカルレビュー（RV）で **GO（Blocking 0 件）** を獲得する。
    - 指摘への対応（自律修正とメイン・人間への返却の境界、GO 後の再レビュー不要）は正本 [reviewee.md](../repo-review/references/reviewee.md#reviewee-response-workflow) に従う。
 5. **実装 PR の作成（Bot）**:
    - レビュー GO 後（依頼書で push・PR 作成が許可されている場合）、共通手順（[2.3](#pr-create)）に従って `git push -u origin <作業ブランチ>` と **`bash scripts/review-sync.sh pr-create`**（**個人の `gh pr create` 直接実行は厳禁**）を実行する。
-   - D-1 で設計書ヘッダーに実際の PR 番号（`PR #NN`）を反映する必要がある場合は、PR 作成直後に番号を更新して `npm run format:md && npm run check:md` を通し、追加コミット＆ push する。
    - `gh pr checks` で CI の通過を確認する。
 6. **作業ツリーの clean 化・`main` 復帰と完了報告**:
    - `git switch main` を実行し、`git status` が clean であることを確認した上で、共通手順（2.4）に従い `result-submit`（`--summary` に実装 PR 番号、テスト結果、内部レビュー RV 番号を記載）を実行する。
