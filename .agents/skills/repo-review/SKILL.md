@@ -66,7 +66,7 @@ description: >-
 
 ### 4. 判定と指摘の整理
 
-- 指摘の分類（A. 不具合 / B. リスク / C. 提案）、重大度（P0〜P3）、Blocking 判定、および **8 つの反証確認**は [references/criteria.md](references/criteria.md) に従う。
+- 指摘の分類（A. 不具合 / B. リスク / C. 提案）、重大度（P0〜P3）、Blocking 判定、および判断に迷ったときの **反証確認チェックリスト**は [references/criteria.md](references/criteria.md) に従う。
 - **P3 改善提案の軽量化**: P3 指摘は 11 項目テンプレートを不要とし、「`<path>:<line>` — <指摘内容> — <提案>」の **1 行形式** で記載する。
 - **GO 判定条件**: 未解消の Blocking 指摘（P0/P1、例外的 Blocking P2）が 0 件であること。**P3 指摘のみの場合は GO（LGTM with nits）とし、再レビュー不要**とする。
 - 再レビュー時は [references/criteria.md#re-review-rules](references/criteria.md#re-review-rules) に従い、「前回指摘の検証」と「新規探索」を分離してアンカリングを防ぐ。
