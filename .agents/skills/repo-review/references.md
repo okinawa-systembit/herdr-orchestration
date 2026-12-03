@@ -26,7 +26,7 @@
 
 1. **判定基準・品質基準の正本**: **[references/criteria.md](references/criteria.md)**
    - 指摘の 3 分類、重大度（P0〜P3）と Blocking 判定規則（[#review-principles](references/criteria.md#review-principles)）
-   - 8 つの反証確認問い（[#refutation-checks](references/criteria.md#refutation-checks)）
+   - 反証確認チェックリスト（判断に迷ったときの参照用）（[#refutation-checks](references/criteria.md#refutation-checks)）
    - GO 判定条件・P3 再レビュー不要ルール（[#go-conditions](references/criteria.md#go-conditions)）
    - 再レビュー時の検証方針・反証成否記録表（[#re-review-rules](references/criteria.md#re-review-rules)）
    - 実行結果と推論の区別（[#fact-vs-inference](references/criteria.md#fact-vs-inference)）
