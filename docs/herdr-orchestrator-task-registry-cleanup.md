@@ -113,7 +113,7 @@ flowchart TD
 3. **タスクライフサイクル終端との一致**:
    `result-submit` はタスクが terminal 状態（`succeeded` / `failed`）へ遷移し、completion 通知まで完了した直後のライフサイクル終端であり、そもそも Registry への書き込み権限を持つミューテーションコマンドである。ここで 1 日 1 回の lazy cleanup を起動するのが最も自然である。
 4. **[§15.2](herdr-orchestrator/07-skill-and-implementation.md#sec-15-2)「destructive operation は自動許可対象へ含めない」および配布テンプレート（`allow`）との整合**:
-   `result-submit` は Worker の自動完了報告に不可欠であるため、配布テンプレート（[install/README.md §2.1](../skills/herdr-orchestrator/install/README.md#21-コマンド分類と許可方針)、`codex-execpolicy-snippet.rules`、[public-cli.md §6.1](../skills/herdr-orchestrator/references/public-cli.md#61-実行承認設定-codex-execpolicy)）において自動許可（`allow`）に設定されている。
+   `result-submit` は Worker の自動完了報告に不可欠であるため、配布テンプレート（[install/README.md §2.1](../skills/herdr-orchestrator/install/README.md#21-コマンド分類と許可方針)、`codex-execpolicy-snippet.rules`、[agent-specific.md](../skills/herdr-orchestrator/references/agent-specific.md#1-実行承認で-cli-が止まる場合)）において自動許可（`allow`）に設定されている。
    ここで、[§6.8](herdr-orchestrator/03-task-registry.md#sec-6-8) の保持期間満了（作成から 30 日以上経過かつ `task.status` / `completion.status` がともに terminal）に基づく自動削除および孤立ロックの回収は、**Orchestrator が自己管理する内部メタデータの規定されたライフサイクル管理（ガベージコレクション）であり、[§15.2](herdr-orchestrator/07-skill-and-implementation.md#sec-15-2) および [§15.4](herdr-orchestrator/07-skill-and-implementation.md#sec-15-4) が禁じる destructive operation（利用者データ・リポジトリ内成果物・稼働中状態の破壊や任意パス削除）には該当しない**と定義する。したがって、`result-submit` に lazy cleanup を接続しても `result-submit` を `allow` とする安全性根拠は維持される（実装 PR では [install/README.md §2.1](../skills/herdr-orchestrator/install/README.md#21-コマンド分類と許可方針) の `result-submit` 備考欄にも「完了後に 1 日 1 回の lazy cleanup（§6.8）を実行する」旨を明記する）。
 
 <a id="sec-3-2"></a>

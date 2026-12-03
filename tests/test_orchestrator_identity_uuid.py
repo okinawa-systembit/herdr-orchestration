@@ -339,12 +339,12 @@ sys.exit(1)
         # 2. Verify that .git was not created (no automatic git init)
         self.assertFalse((empty_dir / ".git").exists())
 
-        # 3. Verify Skill reference documentation explicitly prescribes the chat template and forbids auto git init
+        # 3. Verify Skill reference documentation explicitly forbids auto git init and requires reporting to human
         handoff_doc = (REPO_ROOT / "skills" / "herdr-orchestrator" / "references" / "handoff.md").read_text(encoding="utf-8")
         self.assertIn("git_repository_not_initialized", handoff_doc)
-        self.assertIn("git init", handoff_doc)
-        self.assertIn("自動実行していません", handoff_doc)
-        self.assertIn("エージェントが自律的・自動的に `git init` を実行することは禁止する", handoff_doc)
+        self.assertIn("`git init` を自動で実行しない", handoff_doc)
+        self.assertIn("原因と対処", handoff_doc)
+        self.assertIn("人間に報告", handoff_doc)
 
     def test_git_error_classification_distinguishes_non_git_from_other_errors(self) -> None:
         """R01/RF-01: Git コマンド失敗時のエラー分類 -> 未初期化とその他のエラー（権限、破損、非英語等）を明確に区別し、LC_ALL=C で固定"""
