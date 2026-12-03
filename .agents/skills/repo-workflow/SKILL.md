@@ -101,6 +101,10 @@ rm -f .input/tmp/pr-body.md
   - `--result-ref` には URL を指定できないため、リポジトリ内の相対パス（実装依頼書下書きや相談回答ファイル等）を指定するか、該当ファイルがない場合は `--summary` のみで提出する。
 - **Requester（completion 後: [§11.4](../../../docs/herdr-orchestrator/06-results-and-workflows.md#sec-11-4) / [§9.12](../../../docs/herdr-orchestrator/05-completion-and-recovery.md#sec-9-12)）**:
   - [requester-receive.md](../../../skills/herdr-orchestrator/references/requester-receive.md) に従い、`herdr-orchestrator task-status <task.id>` / `task-result <task.id>` で result が terminal（`succeeded` / `failed`）になったことを確認してから次作業を開始する。
+  - **非同期依頼の待ち方と定期確認（推奨・エージェント判断）**:
+    - 待つときは応答を終えて待つ（前面で待ち続けたりサブエージェントに待たせたりすると、Herdr から `working` に見えて完了通知が届かない）。
+    - バックグラウンドで待てて待機中に `idle` / `done` に見えるかはエージェントや Herdr の更新で変わり得るため、そのセッションで最初に非同期依頼を出すときに一度試し、結果はそのセッションの間だけ覚えて使う（新しいセッションではまた試す）。
+    - バックグラウンドで待てる場合は、結果が出るまで一定間隔（目安 10 分）で `herdr-orchestrator task-status <task.id>` を確認する。結果が出ていれば通知が来ていなくても処理し、依頼先が `idle` / `done` なのに未提出ならペインを確認して、届いていなければ `cancel-task` して配送し直す。待てない場合はこれまでどおり通知を待つ。
 
 ---
 
