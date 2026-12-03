@@ -7,7 +7,7 @@
 
 ## エラー・警告で止まったときの対応
 
-- **宛先解決・スコープ重複・ペイン変化・別プロジェクト連携のエラー**（`worker_role_not_bound`、`worker_role_scope_ambiguous`、`role_binding_outdated`、`role_target_context_changed`、`role_target_pane_closed_multiple_candidates`、`role_target_pane_not_found`、`worker_pane_closed_or_missing`、`worker_context_changed`）:
+- **宛先解決・スコープ重複・ペイン変化・別プロジェクト連携のエラー**（`worker_role_not_bound`、`worker_role_scope_ambiguous`、`role_binding_outdated`、`worker_pane_closed_or_missing`、`worker_context_changed`）:
   - CLI が配送前に安全停止する。止まったら出力 JSON の候補・理由を人間に示して確認する（依頼元自身のペインへ委託先ロールを誤登録しない）。
 - **Git 未初期化ディレクトリ（`git_repository_not_initialized`）**:
   - `git init` を自動で実行しない。原因と対処（対象ディレクトリで `git init` すること）を人間に報告して中断する。

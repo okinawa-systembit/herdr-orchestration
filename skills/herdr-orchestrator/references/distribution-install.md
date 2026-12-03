@@ -41,7 +41,7 @@ export PATH="${HOME}/.local/bin:${PATH}"
 - `--dest <path>`: Skill の配置先を変更（既定: `~/.agents/skills/herdr-orchestration`）
 - `--bin-dir <path>`: CLI シンボリックリンク先を変更（既定: `~/.local/bin`）
 - `--dry-run`: ファイルを変更せず実行予定内容を表示
-- `--force`: 既存ファイルや未完了タスクの警告を明示的に上書きして続行
+- `--force`: 既存の開発用インストール（git の配置先）や、シンボリックリンクではない CLI ファイルを上書きして続行
 - `-h, --help`: ヘルプを表示
 
 ---
@@ -57,7 +57,7 @@ curl -fsSL 'https://raw.githubusercontent.com/okinawa-systembit/herdr-orchestrat
 ### 更新時の注意
 
 - 更新処理中は、他のペインで Orchestrator CLI（`handoff` や `result-submit` 等）を実行しないでください。
-- 未完了タスクが残っている場合は、タスク完了後または整理後に更新してください（`--force` を付けると警告を出して続行できます）。
+- `install.sh` は未完了タスクを自動では確認しません。更新の前に `herdr-orchestrator task-list` 等で未完了タスクが無いことを自分で確認してください。
 - 途中で通信エラーや検証失敗が起きた場合は、既存インストールへ自動ロールバックされます。
 
 ---
